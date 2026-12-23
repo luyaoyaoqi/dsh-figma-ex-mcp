@@ -1,0 +1,194 @@
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
+# EX Mini Figma 桥接（DeepSeek Harness 插件）
+
+把本机运行的 **EX Mini** 桌面端接入 **DeepSeek Harness（DSH）**，让智能体通过 MCP 直接读取和修改 EX Mini 里打开的 Figma 设计文件。
+
+插件本身**不含任何代码**：它只是一个配置型 bundle，往 DSH 的 Loader 插入一行 MCP 客户端，指向 EX Mini 自带的本地端点 `http://127.0.0.1:3846/mcp`。
+
+---
+
+## 它能做什么
+
+接通后，智能体会拿到 **24 个工具**，统一以 `mcp__figma-ex-mcp__*` 为前缀。
+
+**Figma 画布（14 个）**
+
+| 工具 | 作用 |
+| --- | --- |
+| `figma_get_document_info` | 文档基础信息、页面列表、当前页子节点摘要、视口状态 |
+| `figma_get_node` | 按 nodeId 读完整属性、子层级、样式、可选 CSS |
+| `figma_find_nodes` | 按类型 / 名称 / 文本内容查找节点 |
+| `figma_get_selection` | 当前选区的位置、尺寸、样式、文本、Auto Layout |
+| `figma_get_styles_and_variables` | 本地颜色 / 文本 / 效果样式与 Variables |
+| `figma_list_fonts` | 可用字体家族与字重 |
+| `figma_create_nodes` | 声明式创建节点树（Frame、Auto Layout、组件、SVG…） |
+| `figma_modify_nodes` | 批量改位置、尺寸、填充、描边、圆角、阴影、文本、字体 |
+| `figma_delete_nodes` | 删除节点 |
+| `figma_arrange_nodes` | 克隆、移动、重排、编组、解组、布尔运算 |
+| `figma_manage_pages` | 列出、切换、新建、重命名、删除页面 |
+| `figma_set_selection_and_viewport` | 设置选中集合、滚动与缩放到选区 |
+| `figma_export_image` | 导出 PNG / JPG / SVG / PDF |
+| `figma_eval` | 执行自定义异步脚本，直接调用 Figma Plugin API |
+
+**EX Mini 客户端（10 个）**
+
+| 工具 | 作用 |
+| --- | --- |
+| `ex_list_windows` / `ex_list_tabs` | 列出工作区窗口与标签页、分屏配对、标签分组 |
+| `ex_control_tab` | 激活、关闭、刷新、前进后退、置顶标签页 |
+| `ex_control_window` | 聚焦、显示隐藏、最小化最大化、全屏、侧边栏、设置页 |
+| `ex_create_window` | 新建工作区窗口并指定 Figma URL |
+| `ex_open_tab` | 打开 Figma 标签页或新建设计 / FigJam 文档 |
+| `ex_manage_split` | 左右分屏打开、互换、取消分屏 |
+| `ex_manage_tab_groups` | 标签分组的增删改查与配色、折叠 |
+| `ex_get_settings` / `ex_update_settings` | 读取与修改 EX Mini 应用设置 |
+
+---
+
+## 前置条件
+
+1. **EX Mini 桌面端正在运行**。端点 `http://127.0.0.1:3846/mcp` 只在应用运行时存在。
+2. **当前标签页是一个真实的设计文件**。停在 Figma 首页时，`figma_*` 工具会返回「当前页面未检测到可用的 window.figma API」；用 `ex_open_tab` 打开文件 URL，或在 EX Mini 界面里点开即可。
+3. **DSH 版本**：`>=0.2.2-rc.5 <0.4.0-0`。
+
+> EX Mini 是独立的第三方桌面应用，本插件不附带、不修改、不分发 EX Mini，需自行获取。
+
+---
+
+## 安装
+
+### 用 npm（推荐）
+
+```sh
+dsh plugin --profile <你的 profile> add dsh-figma-ex-mcp
+```
+
+装完在 DSH 的 **插件（Plugins）** 页启用它，然后新开一个会话即可使用。
+
+### 直接从源码
+
+```sh
+dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
+```
+
+### 图形界面
+
+**插件（Plugins）→ 添加插件（Add plugin）**，填 `dsh-figma-ex-mcp`，安装后启用。
+
+---
+
+## 配置说明
+
+核心就是 `cordis.patch.yml` 里的三行：
+
+```yaml
+serverName: figma-ex-mcp          # 决定工具名前缀 mcp__figma-ex-mcp__*
+transport: streamable-http
+url: http://127.0.0.1:3846/mcp   # EX Mini 内置的 MCP 端点
+```
+
+其余可选项：
+
+- `failOnStartupError: false` — EX Mini 没开时不阻断插件激活，靠默认重连策略恢复。
+- `startupTimeoutMs: 15000` — 连接加首次工具同步的预算。
+- `toolCallTimeoutMs: 120000` — 单次工具调用超时，导出大图时需要放宽。
+
+**换端口**：若你的 EX Mini 用了别的端口，改 `cordis.patch.yml` 里的 `url`，然后在插件管理器里把这个插件关掉再打开（重新加载配置）。改完的 patch 需要重新发布新版本才会对已安装的用户生效。
+
+---
+
+## 已知限制
+
+- **EX Mini 没运行时**，工具仍然列在清单里，但调用会失败；应用重新启动后会自动重连恢复。
+- **EX Mini 重启后需要重建一次连接**：在插件管理器里把这个插件关掉再打开，否则旧会话会报 `session not found`。
+- **画布写入不可撤销**：脚本写入不进 Figma 编辑器的撤销栈，改重要画板前先自行备份。
+- **与官方 Figma 通道互不冲突**：`mcp__figma__*`（DSH to Figma，走官方桌面插件）与本插件是两套独立连接，可以同时使用。
+
+---
+
+## 安全说明
+
+- 只连接本机回环地址 `127.0.0.1`，不向任何远端发送数据。
+- 不读取、不存储任何凭据；配置里只有一个本地 URL。
+- 但请注意：**插件运行在你的账号权限下**。智能体通过这些工具可以直接改动你打开的 Figma 文件，改动不可撤销。重要文件请先备份。
+- 安装第三方插件等同于在本机运行第三方代码，请先审阅源码。
+
+---
+
+## 开发
+
+```sh
+git clone https://github.com/luyaoyaoqi/dsh-figma-ex-mcp.git
+cd dsh-figma-ex-mcp
+```
+
+改完 `cordis.patch.yml` 后，在插件管理器里把插件关掉再打开即可生效。
+
+## 目录结构
+
+| 文件 | 作用 |
+| --- | --- |
+| `package.json` | bundle 清单；`dsh.bundle.patch` 指向 `cordis.patch.yml` |
+| `cordis.patch.yml` | 插入一行 `@deepseek-ai/dsh-mcp-client`，指向 EX Mini 的本地 MCP 端点 |
+| `locale/en.json` / `locale/zh.json` | 插件管理器里显示的标题、说明、详情文档路径 |
+| `icon.svg` | 插件管理器图标（36×36） |
+| `docs/DETAIL.md` + `docs/preview.svg` | 插件详情页配图 |
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+# English
+
+## EX Mini Figma bridge for DeepSeek Harness
+
+Connects the **EX Mini** desktop app to **DeepSeek Harness (DSH)** so the agent can read and modify the Figma design file open in EX Mini over MCP.
+
+The bundle ships **no code**: it is configuration only. It inserts one MCP client row into the DSH Loader that points at EX Mini's built-in local endpoint `http://127.0.0.1:3846/mcp`.
+
+### What you get
+
+**24 tools**, all prefixed `mcp__figma-ex-mcp__*`:
+
+- **Figma canvas (14):** `figma_get_document_info`, `figma_get_node`, `figma_find_nodes`, `figma_get_selection`, `figma_get_styles_and_variables`, `figma_list_fonts`, `figma_create_nodes`, `figma_modify_nodes`, `figma_delete_nodes`, `figma_arrange_nodes`, `figma_manage_pages`, `figma_set_selection_and_viewport`, `figma_export_image`, `figma_eval`.
+- **EX Mini client (10):** `ex_list_windows`, `ex_list_tabs`, `ex_control_tab`, `ex_control_window`, `ex_create_window`, `ex_open_tab`, `ex_manage_split`, `ex_manage_tab_groups`, `ex_get_settings`, `ex_update_settings`.
+
+### Requirements
+
+1. The EX Mini desktop app must be **running** — the endpoint only exists while it is up.
+2. The active tab must be a **real design file**; on the Figma home page the `figma_*` tools report that no `window.figma` API is available.
+3. DSH `>=0.2.2-rc.5 <0.4.0-0`.
+
+EX Mini is a separate third-party desktop app; this plugin neither bundles nor modifies it.
+
+### Install
+
+```sh
+dsh plugin --profile <your-profile> add dsh-figma-ex-mcp
+```
+
+Or from source:
+
+```sh
+dsh plugin --profile <your-profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
+```
+
+Then enable it on the **Plugins** page and open a new session.
+
+### Known limitations
+
+- While EX Mini is closed the tools stay listed but calls fail; they reconnect on their own once the app returns.
+- After an EX Mini restart, rebuild the connection once by toggling the plugin off and on in the plugin manager.
+- Canvas writes are **not** undoable — script writes do not enter Figma's undo stack. Back up important files first.
+- Independent of the official `mcp__figma__*` (DSH to Figma) connection; both can be used at the same time.
+
+### Security
+
+The bundle connects only to a loopback address on your own machine and stores no credentials. Note that the tools let the agent modify the Figma file you have open, and those changes cannot be undone.
+
+## License
+
+[MIT](LICENSE)

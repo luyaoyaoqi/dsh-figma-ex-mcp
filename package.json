@@ -1,0 +1,44 @@
+{
+  "name": "dsh-figma-ex-mcp",
+  "version": "1.0.0",
+  "description": "Connects the EX Mini desktop app to DeepSeek Harness over its local Streamable HTTP MCP endpoint, so the agent can read and write the open Figma design file.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "luyaoyaoqi"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "figma",
+    "mcp",
+    "ex-mini",
+    "design"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luyaoyaoqi/dsh-figma-ex-mcp.git"
+  },
+  "homepage": "https://github.com/luyaoyaoqi/dsh-figma-ex-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/luyaoyaoqi/dsh-figma-ex-mcp/issues"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
+  },
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

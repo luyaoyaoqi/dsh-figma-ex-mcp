@@ -1,0 +1,17 @@
+# Configuration-only bundle: connects the EX Mini desktop app's local
+# Streamable HTTP MCP endpoint (http://127.0.0.1:3846/mcp) and exposes its
+# tools to the agent as mcp__figma-ex-mcp__* .
+#
+# The endpoint only exists while EX Mini is running, so startup failure is
+# tolerated: the client keeps retrying with the default reconnect policy and
+# the tools reappear once the app is up.
+- insert:
+    - id: mcp-figma-ex
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: figma-ex-mcp
+        transport: streamable-http
+        url: http://127.0.0.1:3846/mcp
+        failOnStartupError: false
+        startupTimeoutMs: 15000
+        toolCallTimeoutMs: 120000
