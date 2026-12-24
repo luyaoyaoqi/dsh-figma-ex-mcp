@@ -135,6 +135,40 @@ cd dsh-figma-ex-mcp
 | `icon.svg` | 插件管理器图标（36×36） |
 | `docs/DETAIL.md` + `docs/preview.svg` | 插件详情页配图 |
 
+## 发布（维护者）
+
+npm 自 2025-11 起只支持 **Granular Access Token（GAT）**。能否发布取决于 token 的**包写权限**，而不是「有没有开 2FA」：
+
+| token 的包权限 | `npm publish` 结果 |
+| --- | --- |
+| packages 全部 + read-write（可再勾「绕过 2FA」） | 直接发布，无需验证码 |
+| packages 只读 / 访问列表里没有目标包名 | `E404 Not found` —— registry 对「无权写入」和「包不存在」返回同一个 404，极易误判成包名被占用 |
+| read-write（stage only） | `E_STAGE_REQUIRED`，需 `npm stage publish`，再由维护者用 2FA 执行 `npm stage approve` |
+
+> npm 计划在 **2027 年 1~2 月**结束「绕过 2FA 的 token 直接发布」，届时直发需改用 [Trusted Publishing（OIDC）](https://docs.npmjs.com/trusted-publishers) 或 stage-only + 审批流。本仓库已备好 `.github/workflows/publish.yml`。
+
+### 首次发布
+
+```sh
+./scripts/npm-token.sh     # 生成并安装「packages 全部读写 + 绕过 2FA」的 token
+./scripts/publish-npm.sh   # 直接发布，无需验证码
+```
+
+`scripts/npm-token.sh` 等价于 `npm token create --packages-all --packages-and-scopes-permission read-write --bypass-2fa --expires 180`，并把生成的 token 写入 `~/.npmrc`（权限 600）。账号密码与 2FA 验证码由 npm 在本机终端交互索要，不进对话、不进 shell 历史。
+
+发布失败时 `scripts/publish-npm.sh` 会按错误码给出结论：404 = 没有写权限、401 = token 无效或过期、`E_STAGE_REQUIRED` = token 是 stage-only。
+
+### 之后：Trusted Publishing
+
+1. 首次发布成功后，在 npmjs.com 的包页面 → **Trusted Publisher** 里添加 GitHub Actions 信任发布者（仓库 `luyaoyaoqi/dsh-figma-ex-mcp`，工作流 `publish.yml`）。
+2. 此后由 CI 用 OIDC 直发，不再需要任何 token：
+
+```sh
+npm version patch
+git push --follow-tags
+# 再在 GitHub 上为该 tag 创建 Release（published 事件触发 publish.yml）
+```
+
 ## License
 
 [MIT](LICENSE)
@@ -188,6 +222,29 @@ Then enable it on the **Plugins** page and open a new session.
 ### Security
 
 The bundle connects only to a loopback address on your own machine and stores no credentials. Note that the tools let the agent modify the Figma file you have open, and those changes cannot be undone.
+
+### Publishing (maintainers)
+
+Since November 2025 npm supports only **Granular Access Tokens (GATs)**, and whether a publish succeeds depends on the token's *package write permission* — not on whether 2FA is enabled:
+
+| Token package permission | `npm publish` result |
+| --- | --- |
+| All packages + read and write (optionally bypassing 2FA) | Publishes directly, no one-time code |
+| Read-only, or the package is missing from the access list | `E404 Not found` — the registry answers 404 both for "no write permission" and "no such package" |
+| Read and write (stage only) | `E_STAGE_REQUIRED`; use `npm stage publish`, then have a maintainer run `npm stage approve` with 2FA |
+
+> npm plans to end direct publishing with 2FA-bypassing tokens in **January–February 2027**; direct publishing then moves to [Trusted Publishing (OIDC)](https://docs.npmjs.com/trusted-publishers) or the stage-and-approve flow. `.github/workflows/publish.yml` is already in place.
+
+First release:
+
+```sh
+./scripts/npm-token.sh     # create + install a token with all-packages read/write, bypassing 2FA
+./scripts/publish-npm.sh   # publish directly, no one-time code
+```
+
+`scripts/npm-token.sh` is equivalent to `npm token create --packages-all --packages-and-scopes-permission read-write --bypass-2fa --expires 180` plus writing the token to `~/.npmrc` (mode 600). npm asks for the account password and the 2FA code interactively in your own terminal — neither reaches the agent or the shell history. On failure `scripts/publish-npm.sh` explains the cause per error code (404 = no write permission, 401 = invalid or expired token, `E_STAGE_REQUIRED` = stage-only token).
+
+Afterwards, add a GitHub Actions trusted publisher for this package on npmjs.com (repo `luyaoyaoqi/dsh-figma-ex-mcp`, workflow `publish.yml`) and CI publishes via OIDC with no token at all.
 
 ## License
 

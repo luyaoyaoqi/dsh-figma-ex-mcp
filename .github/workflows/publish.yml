@@ -1,0 +1,25 @@
+name: publish
+
++# npm 自 2027 年 1~2 月起结束「绕过 2FA 的 token 直接发布」，
+# 之后直发要走 Trusted Publishing（OIDC），即本工作流。
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org/
+
+      - run: npm publish --provenance --registry=https://registry.npmjs.org/
