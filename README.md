@@ -102,7 +102,30 @@ url: http://127.0.0.1:3846/mcp   # EX Mini 内置的 MCP 端点
 - `startupTimeoutMs: 15000` — 连接加首次工具同步的预算。
 - `toolCallTimeoutMs: 120000` — 单次工具调用超时，导出大图时需要放宽。
 
-**换端口**：若你的 EX Mini 用了别的端口，改 `cordis.patch.yml` 里的 `url`，然后在插件管理器里把这个插件关掉再打开（重新加载配置）。改完的 patch 需要重新发布新版本才会对已安装的用户生效。
+**换端口**：EX Mini 的 MCP 端口可在「设置 → AI → Figma-EX-MCP」里修改，默认 `3846`，
+本 bundle 默认指向 `http://127.0.0.1:3846/mcp`。**改了端口不需要等插件发新版本**——
+DSH 的 profile patch 层在所有 bundle 层之后应用，在你自己的
+`~/.dsh/profiles/<profile>/cordis.patch.yml` 里加一条覆盖即可：
+
+```yaml
+# ~/.dsh/profiles/<profile>/cordis.patch.yml
+- id: mcp-figma-ex
+  name: "@deepseek-ai/dsh-mcp-client"
+  config:                    # config 整体替换、不是深合并，字段要写全
+    serverName: figma-ex-mcp
+    transport: streamable-http
+    url: http://127.0.0.1:3847/mcp   # 用 EX Mini 设置页「复制地址」里的地址
+    failOnStartupError: false
+    startupTimeoutMs: 15000
+    toolCallTimeoutMs: 120000
+```
+
+改完**重启 DSH**（profile patch 层在启动时读取并应用，重启后覆盖才生效）。
+直接改仓库里的 `cordis.patch.yml` 只对从源码安装的生效，npm 上已安装的用户仍需上面的 profile 覆盖。
+
+**不用本插件也能用**：EX Mini 自带一份免配置提示词 `http://127.0.0.1:3846/llms.txt`
+（设置页 → AI → 客户端接入），里面写明了它的全部 HTTP 接口与调用约定，
+其他智能体客户端照着它接即可。本插件的价值是把这些能力以 MCP 工具的形式接进 DSH。
 
 ---
 
@@ -209,6 +232,29 @@ The bundle ships **no code**: it is configuration only. It inserts one MCP clien
 3. DSH `>=0.2.2-rc.5 <0.4.0-0`.
 
 EX Mini is a separate third-party desktop app; this plugin neither bundles nor modifies it.
+
+### A different MCP port
+
+EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`), and this bundle points at `http://127.0.0.1:3846/mcp`. **A changed port does not need a new plugin release**: DSH applies the profile patch layer after every bundle layer, so add an override to your own `~/.dsh/profiles/<profile>/cordis.patch.yml`:
+
+```yaml
+# ~/.dsh/profiles/<profile>/cordis.patch.yml
+- id: mcp-figma-ex
+  name: "@deepseek-ai/dsh-mcp-client"
+  config:                    # config is replaced wholesale, not deep-merged
+    serverName: figma-ex-mcp
+    transport: streamable-http
+    url: http://127.0.0.1:3847/mcp   # copy it from EX Mini's "Copy address"
+    failOnStartupError: false
+    startupTimeoutMs: 15000
+    toolCallTimeoutMs: 120000
+```
+
+Then restart DSH — the profile patch layer is read and applied at startup, so the override takes effect on the next launch.
+
+### Using EX Mini without this plugin
+
+EX Mini ships its own zero-configuration prompt at `http://127.0.0.1:3846/llms.txt` (Settings → AI → client access), documenting every HTTP endpoint and calling convention — any agent client can follow it. What this plugin adds is the same capability as MCP tools inside DSH.
 
 ### Install
 
