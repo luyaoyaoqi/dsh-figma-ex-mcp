@@ -16,7 +16,7 @@
 
 | 工具 | 作用 |
 | --- | --- |
-| `figma_get_document_info` | 文档基础信息、页面列表、当前页子节点摘要、视口状态 |
+| `figma_get_document_info` | 文档基础信息、页面列表、当前页子节点摘要、视口状态（可指定窗口 / 标签页） |
 | `figma_get_node` | 按 nodeId 读完整属性、子层级、样式、可选 CSS |
 | `figma_find_nodes` | 按类型 / 名称 / 文本内容查找节点 |
 | `figma_get_selection` | 当前选区的位置、尺寸、样式、文本、Auto Layout |
@@ -28,7 +28,7 @@
 | `figma_arrange_nodes` | 克隆、移动、重排、编组、解组、布尔运算 |
 | `figma_manage_pages` | 列出、切换、新建、重命名、删除页面 |
 | `figma_set_selection_and_viewport` | 设置选中集合、滚动与缩放到选区 |
-| `figma_export_image` | 导出 PNG / JPG / SVG / PDF |
+| `figma_export_image` | 导出 PNG / JPG / SVG / PDF；PNG/JPG 直接作为原生图片返回，也可指定 `savePath` 落盘 |
 | `figma_eval` | 执行自定义异步脚本，直接调用 Figma Plugin API |
 
 **EX Mini 客户端（10 个）**
@@ -36,13 +36,21 @@
 | 工具 | 作用 |
 | --- | --- |
 | `ex_list_windows` / `ex_list_tabs` | 列出工作区窗口与标签页、分屏配对、标签分组 |
-| `ex_control_tab` | 激活、关闭、刷新、前进后退、置顶标签页 |
-| `ex_control_window` | 聚焦、显示隐藏、最小化最大化、全屏、侧边栏、设置页 |
+| `ex_control_tab` | 标签页行为：activate、close、reload、force_reload、stop、go_back、go_forward、go_home、pin、unpin、move、toggle_devtools、reopen_closed |
+| `ex_control_window` | 窗口与面板：focus、show、hide、minimize、maximize、unmaximize、restore、center、toggle_fullscreen、set_fullscreen、set_bounds、close、toggle_sidebar、set_sidebar、open_settings |
 | `ex_create_window` | 新建工作区窗口并指定 Figma URL |
 | `ex_open_tab` | 打开 Figma 标签页或新建设计 / FigJam 文档 |
 | `ex_manage_split` | 左右分屏打开、互换、取消分屏 |
 | `ex_manage_tab_groups` | 标签分组的增删改查与配色、折叠 |
 | `ex_get_settings` / `ex_update_settings` | 读取与修改 EX Mini 应用设置 |
+
+> **定向到指定窗口 / 标签页**：所有 `figma_*` 工具都接受可选的 `windowId` 与 `tabId`，
+> 可以作用于 EX Mini 中**指定窗口的指定标签页**，而不只是当前聚焦的那一个。
+>
+> **工具列表会热更新**：EX Mini 的 MCP 服务端声明了 `tools.listChanged`，
+> EX Mini 自身升级带来的工具增减会实时同步给 DSH——**本插件是纯配置，无需随之升级**。
+> 本文档对齐 EX Mini 0.1.41（MCP 服务端 `Figma-EX-MCP 1.0.0`）实测。
+
 
 ---
 
@@ -189,6 +197,10 @@ The bundle ships **no code**: it is configuration only. It inserts one MCP clien
 
 - **Figma canvas (14):** `figma_get_document_info`, `figma_get_node`, `figma_find_nodes`, `figma_get_selection`, `figma_get_styles_and_variables`, `figma_list_fonts`, `figma_create_nodes`, `figma_modify_nodes`, `figma_delete_nodes`, `figma_arrange_nodes`, `figma_manage_pages`, `figma_set_selection_and_viewport`, `figma_export_image`, `figma_eval`.
 - **EX Mini client (10):** `ex_list_windows`, `ex_list_tabs`, `ex_control_tab`, `ex_control_window`, `ex_create_window`, `ex_open_tab`, `ex_manage_split`, `ex_manage_tab_groups`, `ex_get_settings`, `ex_update_settings`.
+
+> **Targeting a specific window / tab:** every `figma_*` tool accepts optional `windowId` and `tabId`, so it can act on a **specific tab in a specific EX Mini window** instead of only the focused one. `figma_export_image` returns PNG/JPG as a native image to the model, or writes to disk with `savePath`.
+>
+> **The tool list updates live:** the EX Mini MCP server advertises `tools.listChanged`, so tools added or removed by an EX Mini upgrade reach DSH in real time — **this plugin is configuration only and never needs a matching release**. Verified against EX Mini 0.1.41 (MCP server `Figma-EX-MCP 1.0.0`).
 
 ### Requirements
 

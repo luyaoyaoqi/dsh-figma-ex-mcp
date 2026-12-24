@@ -1,6 +1,6 @@
 {
   "name": "dsh-figma-ex-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Connects the EX Mini desktop app to DeepSeek Harness over its local Streamable HTTP MCP endpoint, so the agent can read and write the open Figma design file.",
   "type": "module",
   "license": "MIT",
