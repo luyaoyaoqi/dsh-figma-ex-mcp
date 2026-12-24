@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "EX Mini Figma bridge",
-    "description": "Connects the EX Mini desktop app running on this machine to the agent through its local MCP endpoint at http://127.0.0.1:3846/mcp. The agent gains the EX Mini Figma tools (read the open design file, read and search nodes, create, modify, delete and arrange layers, manage pages, export PNG/JPG/SVG/PDF, run Plugin API scripts) plus EX Mini window and tab controls, all named mcp__figma-ex-mcp__* . EX Mini must be running with a design file open for the Figma tools to act on that file; while it is closed the tools stay listed but calls fail, and they reconnect on their own once the app returns.",
+    "description": "Connects the EX Mini desktop app running on this machine to the agent through its local MCP endpoint (http://127.0.0.1:3846/mcp by default; the port follows EX Mini's own setting). The agent gains the EX Mini Figma tools (read the open design file, read and search nodes, create, modify, delete and arrange layers, manage pages, export PNG/JPG/SVG/PDF, run Plugin API scripts) plus EX Mini window and tab controls, all named mcp__figma-ex-mcp__* . EX Mini must be running with a design file open for the Figma tools to act on that file; while it is closed the tools stay listed but calls fail, and they reconnect on their own once the app returns.",
     "detail": "docs/DETAIL.md"
   }
 }

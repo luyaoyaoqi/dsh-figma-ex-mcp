@@ -102,10 +102,18 @@ url: http://127.0.0.1:3846/mcp   # EX Mini 内置的 MCP 端点
 - `startupTimeoutMs: 15000` — 连接加首次工具同步的预算。
 - `toolCallTimeoutMs: 120000` — 单次工具调用超时，导出大图时需要放宽。
 
-**换端口**：EX Mini 的 MCP 端口可在「设置 → AI → Figma-EX-MCP」里修改，默认 `3846`，
-本 bundle 默认指向 `http://127.0.0.1:3846/mcp`。**改了端口不需要等插件发新版本**——
-DSH 的 profile patch 层在所有 bundle 层之后应用，在你自己的
-`~/.dsh/profiles/<profile>/cordis.patch.yml` 里加一条覆盖即可：
+**端口跟着 EX Mini 走**：EX Mini 的 MCP 端口可在「设置 → AI → Figma-EX-MCP」里改（默认 `3846`），
+并写在自己的 `~/Library/Application Support/EX Mini/ex-mcp-settings.json` 里。
+本 bundle 在加载时读这个文件决定连哪个端口，因此**改完 EX Mini 的端口，重启 DSH（或在插件管理器里
+把这个插件关掉再打开）就生效**——不用改任何配置，也不用等插件发新版本。
+
+解析顺序：
+
+1. 环境变量 `EX_MINI_MCP_PORT`（手动指定，优先级最高）
+2. EX Mini 设置文件里记录的端口
+3. 兜底 `3846`
+
+**仍然想手动指定完整地址**：在 profile 的 patch 层覆盖这一行（该层在所有 bundle 层之后应用）：
 
 ```yaml
 # ~/.dsh/profiles/<profile>/cordis.patch.yml
@@ -120,8 +128,7 @@ DSH 的 profile patch 层在所有 bundle 层之后应用，在你自己的
     toolCallTimeoutMs: 120000
 ```
 
-改完**重启 DSH**（profile patch 层在启动时读取并应用，重启后覆盖才生效）。
-直接改仓库里的 `cordis.patch.yml` 只对从源码安装的生效，npm 上已安装的用户仍需上面的 profile 覆盖。
+改完**重启 DSH**（profile patch 层在启动时读取并应用）。
 
 **不用本插件也能用**：EX Mini 自带一份免配置提示词 `http://127.0.0.1:3846/llms.txt`
 （设置页 → AI → 客户端接入），里面写明了它的全部 HTTP 接口与调用约定，
@@ -240,7 +247,15 @@ EX Mini is a separate third-party desktop app; this plugin neither bundles nor m
 
 ### A different MCP port
 
-EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`), and this bundle points at `http://127.0.0.1:3846/mcp`. **A changed port does not need a new plugin release**: DSH applies the profile patch layer after every bundle layer, so add an override to your own `~/.dsh/profiles/<profile>/cordis.patch.yml`:
+EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`) and records it in `~/Library/Application Support/EX Mini/ex-mcp-settings.json`. This bundle reads that file when it loads and connects to the port EX Mini is actually using — so **change the port in EX Mini, restart DSH (or toggle the plugin off and on), and you are done**: no configuration to edit, no plugin release to wait for.
+
+Resolution order:
+
+1. the `EX_MINI_MCP_PORT` environment variable (manual override, highest priority)
+2. the port recorded by EX Mini
+3. `3846` as the fallback
+
+To pin the full address yourself, override the row in your profile patch layer (applied after every bundle layer):
 
 ```yaml
 # ~/.dsh/profiles/<profile>/cordis.patch.yml
@@ -255,7 +270,7 @@ EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** 
     toolCallTimeoutMs: 120000
 ```
 
-Then restart DSH — the profile patch layer is read and applied at startup, so the override takes effect on the next launch.
+Then restart DSH — the profile patch layer is read and applied at startup.
 
 ### Using EX Mini without this plugin
 

@@ -5,13 +5,24 @@
 # The endpoint only exists while EX Mini is running, so startup failure is
 # tolerated: the client keeps retrying with the default reconnect policy and
 # the tools reappear once the app is up.
+#
+# The MCP port is configurable inside EX Mini (Settings -> AI -> Figma-EX-MCP),
+# and EX Mini persists it to:
+#   ~/Library/Application Support/EX Mini/ex-mcp-settings.json  ->  {"port": 3846}
+# so the url below resolves the port at start-up instead of hard-coding it:
+#   1. EX_MINI_MCP_PORT environment variable wins (manual override),
+#   2. otherwise the port recorded by EX Mini,
+#   3. otherwise 3846.
+# Re-compose the profile (restart DSH, or toggle the plugin) to pick up a
+# changed port.
 - insert:
     - id: mcp-figma-ex
       name: '@deepseek-ai/dsh-mcp-client'
       config:
         serverName: figma-ex-mcp
         transport: streamable-http
-        url: http://127.0.0.1:3846/mcp
+        url: !!js >-
+          (()=>{const fb='http://127.0.0.1:3846/mcp';try{const e=process.env.EX_MINI_MCP_PORT;if(e)return 'http://127.0.0.1:'+e+'/mcp';const fs=process.getBuiltinModule('fs');const ps=[(process.env.HOME||'')+'/Library/Application Support/EX Mini/ex-mcp-settings.json',(process.env.APPDATA||'')+'/EX Mini/ex-mcp-settings.json'];for(const p of ps){try{const j=JSON.parse(fs.readFileSync(p,'utf8'));if(j&&j.port)return 'http://127.0.0.1:'+j.port+'/mcp'}catch(e){}}return fb}catch(e){return fb}})()
         failOnStartupError: false
         startupTimeoutMs: 15000
         toolCallTimeoutMs: 120000

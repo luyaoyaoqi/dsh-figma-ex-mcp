@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "EX Mini Figma 桥接",
-    "description": "把本机运行的 EX Mini 桌面端通过本地 MCP 端点 http://127.0.0.1:3846/mcp 接入智能体。智能体将获得 EX Mini 的 Figma 工具（读取当前设计文件、按条件查找节点、创建/修改/删除/排列图层、管理页面、导出 PNG/JPG/SVG/PDF、执行 Plugin API 脚本）以及 EX Mini 窗口与标签页控制，工具名统一为 mcp__figma-ex-mcp__* 。要让 Figma 工具作用于某个设计文件，需在 EX Mini 中打开该文件；EX Mini 未运行时工具仍会列出，但调用会失败，应用重新启动后会自动重连恢复。",
+    "description": "把本机运行的 EX Mini 桌面端通过本地 MCP 端点（默认 http://127.0.0.1:3846/mcp，端口自动跟随 EX Mini 的设置）接入智能体。智能体将获得 EX Mini 的 Figma 工具（读取当前设计文件、按条件查找节点、创建/修改/删除/排列图层、管理页面、导出 PNG/JPG/SVG/PDF、执行 Plugin API 脚本）以及 EX Mini 窗口与标签页控制，工具名统一为 mcp__figma-ex-mcp__* 。要让 Figma 工具作用于某个设计文件，需在 EX Mini 中打开该文件；EX Mini 未运行时工具仍会列出，但调用会失败，应用重新启动后会自动重连恢复。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
