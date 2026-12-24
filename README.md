@@ -103,15 +103,23 @@ url: http://127.0.0.1:3846/mcp   # EX Mini 内置的 MCP 端点
 - `toolCallTimeoutMs: 120000` — 单次工具调用超时，导出大图时需要放宽。
 
 **端口跟着 EX Mini 走**：EX Mini 的 MCP 端口可在「设置 → AI → Figma-EX-MCP」里改（默认 `3846`），
-并写在自己的 `~/Library/Application Support/EX Mini/ex-mcp-settings.json` 里。
+并写在自己的设置文件里（macOS：`~/Library/Application Support/EX Mini/ex-mcp-settings.json`；
+Windows：`%APPDATA%\EX Mini\ex-mcp-settings.json`）。
 本 bundle 在加载时读这个文件决定连哪个端口，因此**改完 EX Mini 的端口，重启 DSH（或在插件管理器里
 把这个插件关掉再打开）就生效**——不用改任何配置，也不用等插件发新版本。
 
-解析顺序：
+解析顺序（手动优先，其次自动）：
 
-1. 环境变量 `EX_MINI_MCP_PORT`（手动指定，优先级最高）
-2. EX Mini 设置文件里记录的端口
-3. 兜底 `3846`
+| 优先级 | 来源 | 说明 |
+| --- | --- | --- |
+| 1 | profile patch 覆盖 `mcp-figma-ex` 行 | 直接钉死完整地址（见下） |
+| 2 | `EX_MINI_MCP_URL` 环境变量 | 完整端点，如 `http://127.0.0.1:3847/mcp` |
+| 3 | `EX_MINI_MCP_PORT` 环境变量 | 端口号，如 `3847` |
+| 4 | EX Mini 设置文件里的端口 | 自动发现，默认路径 |
+| 5 | 兜底 `3846` | 读不到设置文件时 |
+
+> 环境变量在 DSH 启动时读取。macOS 图形应用不继承 shell 环境变量，
+> 要用它得先 `launchctl setenv EX_MINI_MCP_PORT 3847` 再重启 DSH。
 
 **仍然想手动指定完整地址**：在 profile 的 patch 层覆盖这一行（该层在所有 bundle 层之后应用）：
 
@@ -247,13 +255,19 @@ EX Mini is a separate third-party desktop app; this plugin neither bundles nor m
 
 ### A different MCP port
 
-EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`) and records it in `~/Library/Application Support/EX Mini/ex-mcp-settings.json`. This bundle reads that file when it loads and connects to the port EX Mini is actually using — so **change the port in EX Mini, restart DSH (or toggle the plugin off and on), and you are done**: no configuration to edit, no plugin release to wait for.
+EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`) and records it in its own settings file (macOS: `~/Library/Application Support/EX Mini/ex-mcp-settings.json`; Windows: `%APPDATA%\EX Mini\ex-mcp-settings.json`). This bundle reads that file when it loads and connects to the port EX Mini is actually using — so **change the port in EX Mini, restart DSH (or toggle the plugin off and on), and you are done**: no configuration to edit, no plugin release to wait for.
 
-Resolution order:
+Resolution order (manual first, then automatic):
 
-1. the `EX_MINI_MCP_PORT` environment variable (manual override, highest priority)
-2. the port recorded by EX Mini
-3. `3846` as the fallback
+| Priority | Source | Notes |
+| --- | --- | --- |
+| 1 | profile patch overriding the `mcp-figma-ex` row | pins the full address (below) |
+| 2 | `EX_MINI_MCP_URL` environment variable | full endpoint, e.g. `http://127.0.0.1:3847/mcp` |
+| 3 | `EX_MINI_MCP_PORT` environment variable | port number, e.g. `3847` |
+| 4 | the port recorded by EX Mini | automatic discovery, the default path |
+| 5 | `3846` | fallback when no settings file is readable |
+
+> The environment variables are read when DSH starts. A macOS GUI app does not inherit your shell environment, so set them with `launchctl setenv EX_MINI_MCP_PORT 3847` before restarting DSH.
 
 To pin the full address yourself, override the row in your profile patch layer (applied after every bundle layer):
 
