@@ -1,6 +1,6 @@
 name: publish
 
-+# npm 自 2027 年 1~2 月起结束「绕过 2FA 的 token 直接发布」，
+# npm 自 2027 年 1~2 月起结束「绕过 2FA 的 token 直接发布」，
 # 之后直发要走 Trusted Publishing（OIDC），即本工作流。
 on:
   workflow_dispatch:
@@ -22,4 +22,19 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org/
 
-      - run: npm publish --provenance --registry=https://registry.npmjs.org/
+      # 该版本若已通过 token 在本地发布过（例如首发），就跳过，避免重复发布报错。
+      - name: Check if already published
+        id: check
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "$NAME@$VERSION 已在 npm 上，跳过发布。"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        if: steps.check.outputs.already_published != 'true'
+        run: npm publish --provenance --registry=https://registry.npmjs.org/
