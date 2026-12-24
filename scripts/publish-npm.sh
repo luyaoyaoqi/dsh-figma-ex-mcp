@@ -40,7 +40,7 @@ echo "=== 发布 $PKG_NAME@$PKG_VERSION → $REGISTRY ==="
 if ! npm cache verify --registry="$REGISTRY" >/dev/null 2>&1; then
   export NPM_CONFIG_CACHE="${TMPDIR:-/tmp}/npm-cache-dsh"
   mkdir -p "$NPM_CONFIG_CACHE"
-  echo "（默认 npm cache 不可写，改用 $NPM_CONFIG_CACHE）"
+  echo "（默认 npm cache 不可写，改用 ${NPM_CONFIG_CACHE}）"
 fi
 
 if [ "$OTP_CODE" = "pending" ]; then

@@ -52,7 +52,7 @@ install_token() {
   cat "$tmp" > "$NPMRC"
   rm -f "$tmp"
   chmod 600 "$NPMRC"
-  echo "token 已写入 $NPMRC（权限 600）。"
+  echo "token 已写入 ${NPMRC}（权限 600）。"
 }
 
 # ── 模式二：直接安装 npm 网页界面里建好的 token ────────────────────────────
