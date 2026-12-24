@@ -17,11 +17,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # npm 的 Trusted Publishing（OIDC）需要 npm >= 11.5，Node 22 自带的是 npm 10，
+      # 因此这里必须用 Node 24（自带 npm 11.x），否则会退化成无凭据发布并报 404。
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org/
           package-manager-cache: false   # 发布构建不缓存依赖
+
+      - name: Show toolchain
+        run: |
+          node --version
+          npm --version
 
       # 该版本若已通过 token 在本地发布过（例如首发），就跳过，避免重复发布报错。
       - name: Check if already published
