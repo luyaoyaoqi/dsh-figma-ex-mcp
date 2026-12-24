@@ -176,7 +176,12 @@ npm 自 2025-11 起只支持 **Granular Access Token（GAT）**。能否发布�
 | packages 只读 / 访问列表里没有目标包名 | `E404 Not found` —— registry 对「无权写入」和「包不存在」返回同一个 404，极易误判成包名被占用 |
 | read-write（stage only） | `E_STAGE_REQUIRED`，需 `npm stage publish`，再由维护者用 2FA 执行 `npm stage approve` |
 
-> npm 计划在 **2027 年 1~2 月**结束「绕过 2FA 的 token 直接发布」，届时直发需改用 [Trusted Publishing（OIDC）](https://docs.npmjs.com/trusted-publishers) 或 stage-only + 审批流。本仓库已备好 `.github/workflows/publish.yml`。
+> npm 计划在 **2027 年 1~2 月**结束「绕过 2FA 的 token 直接发布」，届时直发需改用 [Trusted Publishing（OIDC）](https://docs.npmjs.com/trusted-publishers) 或 stage-only + 审批流。
+>
+> **本包已配置 Trusted Publisher**：GitHub Actions `luyaoyaoqi/dsh-figma-ex-mcp` 的 `publish.yml`，
+> 允许 `npm publish` 与 `npm stage publish`。所以打 tag 建 Release 后，**CI 用 OIDC 直发，
+> 不需要任何 token**；本地 token 只用于临时补丁版与首次发布。
+
 
 ### 首次发布
 
@@ -302,7 +307,7 @@ First release:
 
 `scripts/npm-token.sh` is equivalent to `npm token create --packages-all --packages-and-scopes-permission read-write --bypass-2fa --expires 180` plus writing the token to `~/.npmrc` (mode 600). npm asks for the account password and the 2FA code interactively in your own terminal — neither reaches the agent or the shell history. On failure `scripts/publish-npm.sh` explains the cause per error code (404 = no write permission, 401 = invalid or expired token, `E_STAGE_REQUIRED` = stage-only token).
 
-Afterwards, add a GitHub Actions trusted publisher for this package on npmjs.com (repo `luyaoyaoqi/dsh-figma-ex-mcp`, workflow `publish.yml`) and CI publishes via OIDC with no token at all.
+**This package has a trusted publisher configured**: GitHub Actions `luyaoyaoqi/dsh-figma-ex-mcp` running `publish.yml`, allowed to run both `npm publish` and `npm stage publish`. Tagging a release therefore publishes from CI through OIDC with no token at all; the local token is only needed for a first publish and ad-hoc patch releases.
 
 ## License
 
