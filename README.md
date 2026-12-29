@@ -4,7 +4,9 @@
 
 把本机运行的 **EX Mini** 桌面端接入 **DeepSeek Harness（DSH）**，让智能体通过 MCP 直接读取和修改 EX Mini 里打开的 Figma 设计文件。
 
-插件本身**不含任何代码**：它只是一个配置型 bundle，往 DSH 的 Loader 插入一行 MCP 客户端，指向 EX Mini 自带的本地端点 `http://127.0.0.1:3846/mcp`。
+插件负责两件事：把 EX Mini 自带的本地端点 `http://127.0.0.1:3846/mcp` 接进 DSH，
+以及**在 Figma 里绘制时的工作规则**（组件复用、颜色绑变量、字体走样式、切分读取、出图验收……）。
+这些规则以开关形式暴露在插件的 `Config` 里，既能在插件详情页的「设置」标签点开关，也能在 profile 补丁里钉死。
 
 ---
 
@@ -58,7 +60,7 @@
 
 1. **EX Mini 桌面端正在运行**。端点 `http://127.0.0.1:3846/mcp` 只在应用运行时存在。
 2. **当前标签页是一个真实的设计文件**。停在 Figma 首页时，`figma_*` 工具会返回「当前页面未检测到可用的 window.figma API」；用 `ex_open_tab` 打开文件 URL，或在 EX Mini 界面里点开即可。
-3. **DSH 版本**：`>=0.2.2-rc.5 <0.4.0-0`。
+3. **DSH 版本**：`>=0.4.0-rc.1 <0.5.0-0`。
 
 > EX Mini 是独立的第三方桌面应用，本插件不附带、不修改、不分发 EX Mini，需自行获取。
 
@@ -88,55 +90,236 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 
 ## 配置说明
 
-核心就是 `cordis.patch.yml` 里的三行：
+本插件带 40 项配置，分六组：前五组是**工作方式开关**（决定智能体在 Figma 里怎么画、画完怎么验收），
+第六组是**连接参数**（决定 MCP 服务行怎么挂载、连 EX Mini 的哪个端点）。
+
+两者都在插件的 `Config` 里，既能在插件详情页的「设置」标签改，也能在 profile 补丁里钉死：
 
 ```yaml
-serverName: figma-ex-mcp          # 决定工具名前缀 mcp__figma-ex-mcp__*
-transport: streamable-http
-url: http://127.0.0.1:3846/mcp   # EX Mini 内置的 MCP 端点
+# ~/.dsh/profiles/<profile>/cordis.patch.yml
+- id: figma-ex-mcp
+  name: dsh-figma-ex-mcp
+  config:
+    reuseComponents: true      # 工作方式开关
+    bindColorVariables: true
+    # ... 连接参数同下
 ```
 
-其余可选项：
+### 规则与配置
 
-- `failOnStartupError: false` — EX Mini 没开时不阻断插件激活，靠默认重连策略恢复。
-- `startupTimeoutMs: 15000` — 连接加首次工具同步的预算。
-- `toolCallTimeoutMs: 120000` — 单次工具调用超时，导出大图时需要放宽。
+前五组的开关以**一段系统提示**的形式注入：开启的规则会写进智能体的上下文，让它在画图时照着做。
+关掉某条，那条规则就不出现；**校验只点名、不阻断**，不会拦截任何工具调用。
+第六组「连接参数」不进提示词，它决定 MCP 服务行怎么挂载。
 
-**端口跟着 EX Mini 走**：EX Mini 的 MCP 端口可在「设置 → AI → Figma-EX-MCP」里改（默认 `3846`），
+共 **40 项**，分 6 组：15 个布尔开关（标题旁的计数只统计它们）、7 个枚举、8 个字符串、8 个数字、2 个列表。
+
+设计规范本身（字号、圆角、间距的取值范围）**不由本插件管**——那是设计系统的职责。
+插件只管「怎么画」：复用、绑定、按样式、切分、出图、点名。
+新画的东西要跟文件里已有的量级一致，这一条由 `preferCloneOverCreate` 负责。
+
+#### 在哪里改
+
+**图形界面（推荐）**：侧栏 → 插件 → 「EX Mini Figma 桥接」→ 详情页的「**设置**」标签（与「概述」并排）→ 「**Figma 绘制规则**」区。
+
+设置界面挂在插件自己的详情页上，和 DSH 自带插件（如「上下文」）的设置位置一致：
+设置只出现在这个插件的页面里，不会混进全局设置页，也不会出现在别的插件的页面上。
+
+分组、每项的控件类型和选项标签都由 Host 的 `Config` 随表单发布（`__layout` / `__titles` / `__fields` / `__recommended` 四个隐藏的 volatile 字段），界面只有一份真相，不会和规则文本脱节：
+
+| 控件 | 用于 |
+| --- | --- |
+| 复选框 | 布尔开关（在文字右侧） |
+| 分段按钮 | 枚举：文字样式策略、规则文本语言、校验强度、导出格式、导出范围、工具加载方式 |
+| 胶囊多选 | 参与校验的项目（固定 8 项） |
+| 标签输入 | 受保护的图层名（可自由增删） |
+| 数字框 | 导出倍率、超时与重连各项（每项自己的取值范围） |
+| 文本框 | 字体名、命名模板、语料提示、落盘目录、MCP 端口 |
+>
+> 前五组的开关**即时生效**，不用重启 DSH：点一下，Host 立刻把新值写回运行中的插件，智能体的系统提示同步增减或更新对应规则。
+>
+> **连接参数要重启插件才生效**：MCP 服务行在插件加载时挂载，改超时或端口不会当场重建它，
+> 要在插件管理器里把这个插件**停用再启用**一次。界面上那一组有提示，写着实际连的是哪个地址。
+>
+> 界面里的改动会由 DSH 写进 profile 的 `cordis.patch.yml`（`- id: figma-ex-mcp` 条目）；不想留覆盖时把该条目删掉即可回到 bundle 默认值。
+
+#### 设计系统约束
+
+| 配置项 | 类型 | 默认 | 推荐 | 作用 |
+| --- | --- | --- | --- | --- |
+| `reuseComponents` | bool | **开** | 开 | 先找同类组件再实例化；状态走变体、文案走组件属性；改组件优先于改实例 |
+| `bindColorVariables` | bool | **开** | 开 | 颜色绑变量或样式，不写裸 HEX |
+| `useTextStyles` | bool | **开** | 开 | 字号字重只走文字样式或变量，不在画板上试字号 |
+| `textStyleStrategy` | `library` \| `size` | `library` | `library` | `library` 先读这个文件里**实际存在**的样式，再按文案角色挑；**找不到匹配样式时不卡住，退回按字号档选**。`size` 只按字号档 |
+| `chineseFont` | 字符串 | `Source Han Sans SC` | 同左 | 中文用哪个字体家族；**留空 = 沿用文件里已有的**，不引入新的中文字体 |
+| `latinFont` | 字符串 | `Inter` | 同左 | 数字、西文与代码用哪个字体；留空 = 沿用文件里已有的 |
+
+#### 输入与执行规范
+
+| 配置项 | 类型 | 默认 | 推荐 | 作用 |
+| --- | --- | --- | --- | --- |
+| `preferCloneOverCreate` | bool | **开** | 开 | 新建图层前复制同类型参照节点再改文案（自动带上变量绑定与字重）；**新画的圆角/间距/字号跟同类节点保持同一量级** |
+| `chunkLargeReads` | bool | **开** | 开 | 大文件读取按「页 → 画板 → 节点块」切分分布执行 |
+| `fillRealContent` | bool | 关 | 关 | 文案用真实语料而非 Lorem ipsum，长度分布覆盖空态与超长 |
+| `contentDomainHint` | 字符串 | `""` | `""` | 这个项目写什么内容（如「问诊、处方、科室」）；留空 = 不限定 |
+| `autoLayout` | `auto` \| `prefer` \| `required` | `prefer` | `prefer` | 新建容器要不要用 Auto Layout。`auto` 跟随文件里同类节点的做法；`prefer` 优先用（海报、插画、像素级还原除外）；`required` **新建**容器一律用，**既有容器不改造** |
+| `warnIrreversibleWrite` | bool | **开** | 开 | 画布写入不进 Figma 的撤销栈；改重要画板前先 clone 一份备份 |
+
+#### 质量校验
+
+| 配置项 | 类型 | 默认 | 推荐 | 作用 |
+| --- | --- | --- | --- | --- |
+| `ruleLanguage` | `zh` \| `en` | `zh` | `zh` | 系统提示里的规则用哪种语言写（Host 没有会话语言可跟随，只能手动选） |
+| `frameNamePattern` | 字符串 | `""` | `""` | 新画板叫什么（如 `{模块}-{序号}-{状态}`）；留空 = 不强制 |
+| `pageNamePattern` | 字符串 | `""` | `""` | 新建 Figma 页面叫什么（如 `V{版本}-{业务线}-{主题}`）；留空 = 不强制 |
+| `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | 校验强度；`strict` 也只是逐条点名，不接 `tools.guard()` |
+| `checkItems` | 列表（8 项） | 全选 | 全选 | 参与校验的项目：裸 HEX、命名、被 detach 的实例、对比度、文本溢出、同名图层、图片命名、组件属性缺失。**每一项都会带上自己的一句说明** |
+| `reportViolationsInReply` | bool | **开** | 开 | 违规写进最终回报 |
+
+#### 出图与验收
+
+这一组是**出图看图自检**——画布写入不可撤销，而节点树里看不出排版塌没塌、文字溢没溢出，
+所以画完必须导出来看一眼。验收用的导出**不必带 `savePath`**（MCP 会把图直接返回给模型），
+只有真正交给用户的图才落盘。
+
+| 配置项 | 类型 | 默认 | 推荐 | 作用 |
+| --- | --- | --- | --- | --- |
+| `verifyAfterDraw` | bool | **开** | 开 | 每次写完用 `figma_export_image` 出图并**读图核对**，再继续改 |
+| `autoExportImages` | bool | 关 | 关 | **要交给用户的**图都带 `savePath` 落盘并回报真实路径 |
+| `exportFormat` | `png` \| `jpg` \| `svg` | `png` | `png` | 验收出图格式（PDF 是交付物，不用于看图自检） |
+| `exportScale` | 数字 | `2` | `2` | 出图倍率（0.5–4） |
+| `exportScope` | `frame` \| `selection` | `frame` | `frame` | 出图范围：当前画板 / 当前选区 |
+| `saveScreenshotPath` | 字符串 | `""` | `""` | 固定落盘目录；留空 = 工作区默认位置 |
+
+#### 操作权限
+
+| 配置项 | 类型 | 默认 | 推荐 | 作用 |
+| --- | --- | --- | --- | --- |
+| `allowCreatePages` | bool | **开** | 开 | 允许新建 Figma 页面（页面须符合命名规范并在回报里说明） |
+| `allowCreateComponents` | bool | 关 | 关 | 允许新建主组件。**保留例外出口**：不允许新建时，既有组件覆盖不到的新组件仍可新建，但须沿用该文件既有的变体命名规范并说明理由 |
+| `variantNamingHint` | 字符串 | `""` | `""` | 变体属性怎么命名（如 `State=..., Size=...`）；留空 = 沿用文件里既有的 |
+| `allowDetachInstance` | bool | 关 | 关 | 允许把实例 detach 成普通图层 |
+| `allowDeleteNodes` | bool | 关 | 关 | 允许删除节点 |
+| `protectedLayerNames` | 列表 | `[]` | `[]` | 这些图层名不在改动范围（如 `body` / `header-group`）；留空 = 不保护任何图层 |
+
+#### 连接参数
+
+这一组**不进系统提示**，它决定 MCP 服务行怎么挂载。改动后要**重启插件**（插件管理器里停用再启用）才生效。
+
+| 配置项 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `mcpPort` | 字符串 | `""` | EX Mini 的 MCP 端口；**留空 = 自动读取 EX Mini 设置**。界面上这行下面会显示实际连的完整地址 |
+| `toolCallTimeoutMs` | 数字 | `120000` | 单次工具调用超时；导出大图时需要放宽 |
+| `startupTimeoutMs` | 数字 | `15000` | 连接加首次工具同步的预算 |
+| `closeTimeoutMs` | 数字 | `5000` | 关闭连接与本地清理的预算 |
+| `toolLoading` | `eager` \| `on-demand` | `eager` | `eager` 一次列出全部工具；`on-demand` 让智能体按需加载 |
+| `reconnectEnabled` | bool | **开** | 端点消失后自动重连 |
+| `reconnectInitialDelayMs` | 数字 | `500` | 首次重连延迟 |
+| `reconnectMaxDelayMs` | 数字 | `30000` | 重连延迟上限 |
+| `reconnectMaxAttempts` | 数字 | `10` | 每次中断最多重连几次 |
+| `catalogDescriptionMaxLength` | 数字 | `160` | 按需加载时每个工具摘要的字符上限 |
+
+#### 默认值与「恢复推荐配置」
+
+`Config` 的**默认值**是 10 个布尔开关开启（含 `allowCreatePages`、`reportViolationsInReply`、`reconnectEnabled`、`warnIrreversibleWrite` 这类默认放行的安全阀）。
+界面右下角的「**恢复推荐配置**」按钮写入的不是默认值，而是**推荐集合**：
+
+- 6 个“推荐开”是 `reuseComponents`、`bindColorVariables`、`useTextStyles`、`preferCloneOverCreate`、`chunkLargeReads`、`verifyAfterDraw`；
+- 其余布尔开关按 schema 默认（`fillRealContent`、`autoExportImages` 这类默认关的仍关着）；
+- 所有取值项重置为默认。
+
+所以点完按钮后计数显示 **10 / 15**，刚装好、没点过按钮时也是 **10 / 15**——
+这一版两组是一致的（推荐集合 = 默认集合）。
+
+> **这一版换过配置项名**。为了不把某一个项目的规范焊死在代码里，原来的
+> `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing`（三个白名单）、
+> `preferSourceHanSans` / `latinFontForNumbers`（两个字体开关）、
+> `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` 已被新的可配值项取代。
+> **旧键不报错，但不再生效**——schema 会原样保留未知键，插件只读自己认识的那几个。
+> profile 里留着旧条目不影响运行，想彻底清掉把 `- id: figma-ex-mcp` 条目删掉即可。
+
+> `chunkLargeReads` 默认开是有实测依据的：EX Mini 的插件跑在 Figma 编辑器单线程里，
+> 一次全文件遍历会堵住整个队列，后续请求（含只读）一起 25s+ 超时并返回 HTTP 400；
+> 改成同样的分块调用后 0.2 秒完成。
+
+### 端口从哪来
+
+EX Mini 的 MCP 端口可在「设置 → AI → Figma-EX-MCP」里改（默认 `3846`），
 并写在自己的设置文件里（macOS：`~/Library/Application Support/EX Mini/ex-mcp-settings.json`；
 Windows：`%APPDATA%\EX Mini\ex-mcp-settings.json`）。
-本 bundle 在加载时读这个文件决定连哪个端口，因此**改完 EX Mini 的端口，重启 DSH（或在插件管理器里
+本插件在加载时读这个文件决定连哪个端口，因此**改完 EX Mini 的端口，重启 DSH（或在插件管理器里
 把这个插件关掉再打开）就生效**——不用改任何配置，也不用等插件发新版本。
+也可以在设置页的「连接参数」里直接写死端口（`mcpPort`），那一栏下面会显示实际连的完整地址。
 
 解析顺序（手动优先，其次自动）：
 
 | 优先级 | 来源 | 说明 |
 | --- | --- | --- |
-| 1 | profile patch 覆盖 `mcp-figma-ex` 行 | 直接钉死完整地址（见下） |
-| 2 | `EX_MINI_MCP_URL` 环境变量 | 完整端点，如 `http://127.0.0.1:3847/mcp` |
-| 3 | `EX_MINI_MCP_PORT` 环境变量 | 端口号，如 `3847` |
+| 1 | `EX_MINI_MCP_URL` 环境变量 | 完整端点，如 `http://127.0.0.1:3847/mcp` |
+| 2 | `EX_MINI_MCP_PORT` 环境变量 | 端口号，如 `3847` |
+| 3 | 设置页的 `mcpPort` | 端口号，只接受数字；填错则退回自动 |
 | 4 | EX Mini 设置文件里的端口 | 自动发现，默认路径 |
 | 5 | 兜底 `3846` | 读不到设置文件时 |
 
 > 环境变量在 DSH 启动时读取。macOS 图形应用不继承 shell 环境变量，
 > 要用它得先 `launchctl setenv EX_MINI_MCP_PORT 3847` 再重启 DSH。
 
-**仍然想手动指定完整地址**：在 profile 的 patch 层覆盖这一行（该层在所有 bundle 层之后应用）：
+**仍然想钉死一份完整配置**：在 profile 的 patch 层覆盖这一行（该层在所有 bundle 层之后应用）。
+下面是**出厂默认值**的完整清单；`config` 是整体替换而不是深合并，没写的键回到 schema 默认值，不会沿用 bundle 里写的值：
 
 ```yaml
 # ~/.dsh/profiles/<profile>/cordis.patch.yml
-- id: mcp-figma-ex
-  name: "@deepseek-ai/dsh-mcp-client"
-  config:                    # config 整体替换、不是深合并，字段要写全
-    serverName: figma-ex-mcp
-    transport: streamable-http
-    url: http://127.0.0.1:3847/mcp   # 用 EX Mini 设置页「复制地址」里的地址
-    failOnStartupError: false
-    startupTimeoutMs: 15000
+- id: figma-ex-mcp
+  name: dsh-figma-ex-mcp
+  config:
+    # 设计系统约束
+    reuseComponents: true
+    bindColorVariables: true
+    useTextStyles: true
+    textStyleStrategy: library        # library | size
+    chineseFont: "Source Han Sans SC" # 空 = 沿用文件里已有的
+    latinFont: "Inter"                # 空 = 沿用文件里已有的
+    # 输入与执行规范
+    preferCloneOverCreate: true
+    chunkLargeReads: true
+    fillRealContent: false
+    contentDomainHint: ""             # 空 = 不限定
+    autoLayout: prefer               # auto | prefer | required
+    warnIrreversibleWrite: true
+    # 质量校验
+    ruleLanguage: zh                  # zh | en
+    frameNamePattern: ""              # 空 = 不强制
+    pageNamePattern: ""               # 空 = 不强制
+    checkLevel: warn                  # off | warn | strict
+    checkItems: [rawHex, naming, detachedInstance, contrast, textOverflow, duplicateName, imageNaming, componentProps]
+    reportViolationsInReply: true
+    # 出图与验收
+    verifyAfterDraw: true
+    autoExportImages: false
+    exportFormat: png                 # png | jpg | svg
+    exportScale: 2                    # 0.5 ~ 4
+    exportScope: frame                # frame | selection
+    saveScreenshotPath: ""            # 空 = 工作区默认
+    # 操作权限
+    allowCreatePages: true
+    allowCreateComponents: false
+    variantNamingHint: ""             # 空 = 沿用文件里既有的
+    allowDetachInstance: false
+    allowDeleteNodes: false
+    protectedLayerNames: []           # 不在改动范围的图层名
+    # 连接参数
+    mcpPort: ""                       # 空 = 读 EX Mini 的设置
     toolCallTimeoutMs: 120000
+    startupTimeoutMs: 15000
+    closeTimeoutMs: 5000
+    toolLoading: eager
+    reconnectEnabled: true
+    reconnectInitialDelayMs: 500
+    reconnectMaxDelayMs: 30000
+    reconnectMaxAttempts: 10
+    catalogDescriptionMaxLength: 160
 ```
 
-改完**重启 DSH**（profile patch 层在启动时读取并应用）。
+改完**重启 DSH**（profile patch 层在启动时读取并应用）。只通过图形界面改的工作方式开关由 DSH 自动写入并即时生效，不需要重启。
 
 **不用本插件也能用**：EX Mini 自带一份免配置提示词 `http://127.0.0.1:3846/llms.txt`
 （设置页 → AI → 客户端接入），里面写明了它的全部 HTTP 接口与调用约定，
@@ -178,8 +361,23 @@ cd dsh-figma-ex-mcp
 | `package.json` | bundle 清单；`dsh.bundle.patch` 指向 `cordis.patch.yml` |
 | `cordis.patch.yml` | 插入一行 `@deepseek-ai/dsh-mcp-client`，指向 EX Mini 的本地 MCP 端点 |
 | `locale/en.json` / `locale/zh.json` | 插件管理器里显示的标题、说明、详情文档路径 |
-| `icon.svg` | 插件管理器图标（36×36） |
+| `icon.svg` | 插件管理器图标（180×180，内嵌 `assets/icon-180.png`） |
+| `assets/icon-180.png` | 图标位图源文件（180×180，约 40 KB） |
 | `docs/DETAIL.md` + `docs/preview.svg` | 插件详情页配图 |
+
+### 换图标时注意 DSH 的三条硬规则
+
+插件图标由 DSH 在**插件行注册时**读取，规则在 `dsh-app-boot` 的 `package-meta` 里写死：
+
+1. **体积上限 256 KiB**。超限会直接丢弃图标，并在插件详情页显示
+   「插件元信息错误：… icon exceeds 256 KiB」，此时界面回落到默认包图标。
+   Figma 导出的 SVG 常把整张位图以 base64 内嵌（1 MB 起步），必须先压缩。
+2. **格式限 SVG / PNG / JPEG / WebP**，按扩展名判断媒体类型。
+3. **路径必须在包目录内**。清单里的 `icon` 字段优先于导出的 `<包名>/icon`；
+   要让清单字段生效，`exports` 里必须同时导出 `"./package.json"`。
+
+改完图标后需要让插件行重新注册才能看到效果——在插件管理器里把这个插件**停用再启用**即可，
+不必重启 DSH。
 
 ## 发布（维护者）
 
@@ -232,7 +430,7 @@ git push --follow-tags
 
 Connects the **EX Mini** desktop app to **DeepSeek Harness (DSH)** so the agent can read and modify the Figma design file open in EX Mini over MCP.
 
-The bundle ships **no code**: it is configuration only. It inserts one MCP client row into the DSH Loader that points at EX Mini's built-in local endpoint `http://127.0.0.1:3846/mcp`.
+The plugin owns the MCP server row for EX Mini and the working rules the agent follows while drawing. Its configuration is exposed as a `Config` schema, so every switch is editable on the plugin's own detail page or in the profile patch.
 
 ### What you get
 
@@ -249,42 +447,202 @@ The bundle ships **no code**: it is configuration only. It inserts one MCP clien
 
 1. The EX Mini desktop app must be **running** — the endpoint only exists while it is up.
 2. The active tab must be a **real design file**; on the Figma home page the `figma_*` tools report that no `window.figma` API is available.
-3. DSH `>=0.2.2-rc.5 <0.4.0-0`.
+3. DSH `>=0.4.0-rc.1 <0.5.0-0`.
 
 EX Mini is a separate third-party desktop app; this plugin neither bundles nor modifies it.
 
+### Configuration
+
+Six groups of settings: five of them are **working-rule switches** (how the agent draws and how the result is checked), the sixth holds the **connection parameters** (how the MCP server row is mounted).
+
+#### Working-rule switches
+
+These switches add rules to a system-prompt section the agent reads while drawing. Turning one off removes its rule; **checks only name problems, they never block**, so no tool call is ever intercepted.
+
+**40 items in 6 groups**: 15 boolean switches (the counter next to the title counts only these), 7 enums, 8 strings, 8 numbers and 2 lists.
+
+The design spec itself — which font sizes, radii and spacings are allowed — is **not this plugin's business**; that belongs to the design system. What the plugin governs is *how to draw*: reuse, bind, style, chunk, export, name. Keeping new work on the same measure as its neighbours is what `preferCloneOverCreate` is for.
+
+#### Where to change them
+
+**Graphical settings (recommended)**: Sidebar → Plugins → "EX Mini Figma bridge" → the **Settings** tab on the detail page (next to **Overview**) → the **Figma drawing rules** section.
+
+The settings live on the plugin's own detail page, exactly where DSH's built-in plugins put theirs:
+they show up on this plugin's page only, never mixed into the global settings page and never on another plugin's page.
+
+The groups, the control each item renders as and its option labels are published by the Host `Config` with the form (four hidden volatile fields: `__layout`, `__titles`, `__fields`, `__recommended`), so the UI has a single source of truth and cannot drift from the rule text:
+
+| Control | Used by |
+| --- | --- |
+| Checkbox | boolean switches (placed after the label) |
+| Segmented buttons | enums: text style strategy, rule language, check level, export format, export scope, tool loading |
+| Chip multi-select | check items (a fixed set of eight) |
+| Tag input | protected layer names (free-form, add and remove) |
+| Number field | export scale, the timeouts and the reconnect values (each with its own range) |
+| Text field | font names, name patterns, domain hints, output directory, MCP port |
+
+> The first five groups take effect **immediately**, with no DSH restart: one click writes the value back to the running plugin, and the agent's system prompt gains, loses or updates the matching rule.
+>
+> **Connection parameters need a plugin restart**: the MCP server row is mounted when the plugin loads, so changing a timeout or the port does not rebuild it on the spot — **disable and re-enable the plugin** in the plugin manager. The group says so on the page, and shows the address the row really uses.
+>
+> Edits made in the UI are written by DSH into the profile's `cordis.patch.yml` (under `- id: figma-ex-mcp`); remove that entry to fall back to the bundle defaults.
+
+##### Design system constraints
+
+| Key | Type | Default | Recommended | Effect |
+| --- | --- | --- | --- | --- |
+| `reuseComponents` | bool | **on** | on | Look for a matching component before drawing; state differences become variants, copy differences become component properties; change the main component before changing an instance |
+| `bindColorVariables` | bool | **on** | on | Bind colors to variables or styles instead of writing raw HEX |
+| `useTextStyles` | bool | **on** | on | Take font size and weight from text styles or variables only |
+| `textStyleStrategy` | `library` \| `size` | `library` | `library` | `library` reads the styles the file actually has, then picks by role; **with no matching style the agent falls back to size steps instead of stopping**. `size` uses size steps only |
+| `chineseFont` | string | `Source Han Sans SC` | same | Which family Chinese text uses; **empty keeps whatever the file has** and adds no new Chinese family |
+| `latinFont` | string | `Inter` | same | Which font numbers, English and code use; empty keeps whatever the file has |
+
+##### Input and execution rules
+
+| Key | Type | Default | Recommended | Effect |
+| --- | --- | --- | --- | --- |
+| `preferCloneOverCreate` | bool | **on** | on | Clone a similar layer and change its text instead of building from scratch (the clone keeps its variable bindings) |
+| `chunkLargeReads` | bool | **on** | on | Split large reads by page → frame → node blocks instead of one full-file scan |
+| `fillRealContent` | bool | off | off | Use realistic content instead of Lorem ipsum, with a spread of lengths |
+| `contentDomainHint` | string | `""` | `""` | What this project is about; empty means no constraint |
+| `autoLayout` | `auto` \| `prefer` \| `required` | `prefer` | `prefer` | Whether new containers use Auto Layout. `auto` follows the file's neighbours; `prefer` favours it (posters, illustrations and pixel-accurate reproductions excepted); `required` uses it for every **new** container and **leaves existing ones alone** |
+| `warnIrreversibleWrite` | bool | **on** | on | Canvas writes do not enter Figma's undo stack; clone a backup before touching an important board |
+
+##### Quality checks
+
+| Key | Type | Default | Recommended | Effect |
+| --- | --- | --- | --- | --- |
+| `ruleLanguage` | `zh` \| `en` | `zh` | `zh` | Which language the rules in the system prompt are written in (the Host has no session language to follow) |
+| `frameNamePattern` | string | `""` | `""` | What a new frame is called; empty means not enforced |
+| `pageNamePattern` | string | `""` | `""` | What a new Figma page is called; empty means not enforced |
+| `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | Check strictness; `strict` still only names each violation, no `tools.guard()` |
+| `checkItems` | list (8) | all | all | Checks in play: raw HEX, naming, detached instances, contrast, text overflow, duplicate names, image naming, missing component properties. **Each one carries its own instruction** |
+| `reportViolationsInReply` | bool | **on** | on | Put violations into the final report |
+
+##### Export and verification
+
+This group is **export-and-look**: canvas writes cannot be undone, and the node tree does not show
+whether the layout collapsed or the text overflowed, so the board has to be exported and looked at.
+A verification export does **not** need `savePath` — the MCP tool returns the image to the model
+directly; only the images you actually hand to the user are written to disk.
+
+| Key | Type | Default | Recommended | Effect |
+| --- | --- | --- | --- | --- |
+| `verifyAfterDraw` | bool | **on** | on | After each write, export with `figma_export_image` and **read the image back** before continuing |
+| `autoExportImages` | bool | off | off | The images **you hand to the user** all go through `savePath`, and the real path is reported |
+| `exportFormat` | `png` \| `jpg` \| `svg` | `png` | `png` | Format of the verification export (PDF is a deliverable, not something to look at) |
+| `exportScale` | number | `2` | `2` | Export scale (0.5–4) |
+| `exportScope` | `frame` \| `selection` | `frame` | `frame` | Current frame or current selection |
+| `saveScreenshotPath` | string | `""` | `""` | Fixed output directory; empty = the workspace default |
+
+##### Permissions
+
+| Key | Type | Default | Recommended | Effect |
+| --- | --- | --- | --- | --- |
+| `allowCreatePages` | bool | **on** | on | May create Figma pages (named to convention and reported) |
+| `allowCreateComponents` | bool | off | off | May create main components. **Escape hatch kept**: when off, a component the existing library cannot cover may still be created, but it must follow the variant naming convention this file already uses, and say why |
+| `variantNamingHint` | string | `""` | `""` | How variant properties are named; empty follows the file |
+| `allowDetachInstance` | bool | off | off | May detach an instance into plain layers |
+| `allowDeleteNodes` | bool | off | off | May delete nodes |
+| `protectedLayerNames` | list | `[]` | `[]` | Layer names that are out of scope (`body`, `header-group`, …); empty protects nothing |
+
+##### Connection parameters
+
+This group does not enter the system prompt — it decides how the MCP server row is mounted. A change needs a **plugin restart** (disable and re-enable it in the plugin manager).
+
+| Key | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `mcpPort` | string | `""` | EX Mini's MCP port; **empty reads it from EX Mini**. The row below shows the full address really in use |
+| `toolCallTimeoutMs` | number | `120000` | Per-call budget; widen it for large exports |
+
+##### Defaults vs. "Restore recommended configuration"
+
+The `Config` **defaults** have 10 boolean switches on (including permissive safety valves such as `allowCreatePages`, `reportViolationsInReply`, `reconnectEnabled` and `warnIrreversibleWrite`).
+The **Restore recommended configuration** button does not write the defaults; it writes the **recommended set**:
+
+- the six "recommended on" switches are `reuseComponents`, `bindColorVariables`, `useTextStyles`, `preferCloneOverCreate`, `chunkLargeReads` and `verifyAfterDraw`;
+- every other boolean follows its schema default (the ones that default to off stay off);
+- every value item resets to its default.
+
+So after pressing the button the counter reads **10 / 15**, and a fresh install reads **10 / 15** as well — in this version the two sets are the same.
+
+> **This version renamed some keys.** To stop one project's spec from being hard-coded in the source, `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing` (the three whitelists), `preferSourceHanSans` / `latinFontForNumbers` (the two font switches) and `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` have been replaced by the configurable items above. **Old keys do not fail — they simply stop having an effect**, because the schema keeps unknown keys and the plugin only reads the ones it knows. Leaving the old entry in the profile is harmless; delete `- id: figma-ex-mcp` to clear it.
+
+> `chunkLargeReads` is on by default because it was measured: EX Mini's plugin runs on Figma's single-threaded editor, and one full-file scan blocks the whole queue — later requests (read-only ones too) then time out after 25s+ and return HTTP 400. The same query, split into blocks, finished in 0.2s.
+
 ### A different MCP port
 
-EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`) and records it in its own settings file (macOS: `~/Library/Application Support/EX Mini/ex-mcp-settings.json`; Windows: `%APPDATA%\EX Mini\ex-mcp-settings.json`). This bundle reads that file when it loads and connects to the port EX Mini is actually using — so **change the port in EX Mini, restart DSH (or toggle the plugin off and on), and you are done**: no configuration to edit, no plugin release to wait for.
+EX Mini lets you change its MCP port under **Settings → AI → Figma-EX-MCP** (default `3846`) and records it in its own settings file (macOS: `~/Library/Application Support/EX Mini/ex-mcp-settings.json`; Windows: `%APPDATA%\EX Mini\ex-mcp-settings.json`). This bundle reads that file when it loads and connects to the port EX Mini is actually using — so **change the port in EX Mini, restart DSH (or toggle the plugin off and on), and you are done**: no configuration to edit, no plugin release to wait for. You can also pin the port yourself in the settings page (`mcpPort`); the row below it shows the full address really in use.
 
 Resolution order (manual first, then automatic):
 
 | Priority | Source | Notes |
 | --- | --- | --- |
-| 1 | profile patch overriding the `mcp-figma-ex` row | pins the full address (below) |
-| 2 | `EX_MINI_MCP_URL` environment variable | full endpoint, e.g. `http://127.0.0.1:3847/mcp` |
-| 3 | `EX_MINI_MCP_PORT` environment variable | port number, e.g. `3847` |
+| 1 | `EX_MINI_MCP_URL` environment variable | full endpoint, e.g. `http://127.0.0.1:3847/mcp` |
+| 2 | `EX_MINI_MCP_PORT` environment variable | port number, e.g. `3847` |
+| 3 | the `mcpPort` switch in the settings | port number, digits only; anything else falls back to automatic |
 | 4 | the port recorded by EX Mini | automatic discovery, the default path |
 | 5 | `3846` | fallback when no settings file is readable |
 
 > The environment variables are read when DSH starts. A macOS GUI app does not inherit your shell environment, so set them with `launchctl setenv EX_MINI_MCP_PORT 3847` before restarting DSH.
 
-To pin the full address yourself, override the row in your profile patch layer (applied after every bundle layer):
+To pin the full configuration yourself, override the row in your profile patch layer (applied after every bundle layer). The block below lists every key at its **factory default**; `config` is replaced wholesale, not deep-merged, so an omitted key falls back to the schema default rather than the value the bundle wrote:
 
 ```yaml
 # ~/.dsh/profiles/<profile>/cordis.patch.yml
-- id: mcp-figma-ex
-  name: "@deepseek-ai/dsh-mcp-client"
-  config:                    # config is replaced wholesale, not deep-merged
-    serverName: figma-ex-mcp
-    transport: streamable-http
-    url: http://127.0.0.1:3847/mcp   # copy it from EX Mini's "Copy address"
-    failOnStartupError: false
-    startupTimeoutMs: 15000
+- id: figma-ex-mcp
+  name: dsh-figma-ex-mcp
+  config:
+    # Design system constraints
+    reuseComponents: true
+    bindColorVariables: true
+    useTextStyles: true
+    textStyleStrategy: library        # library | size
+    chineseFont: "Source Han Sans SC" # empty = keep whatever the file has
+    latinFont: "Inter"                # empty = keep whatever the file has
+    # Input and execution rules
+    preferCloneOverCreate: true
+    chunkLargeReads: true
+    fillRealContent: false
+    contentDomainHint: ""             # empty = no constraint
+    autoLayout: prefer               # auto | prefer | required
+    warnIrreversibleWrite: true
+    # Quality checks
+    ruleLanguage: zh                  # zh | en
+    frameNamePattern: ""              # empty = not enforced
+    pageNamePattern: ""               # empty = not enforced
+    checkLevel: warn                  # off | warn | strict
+    checkItems: [rawHex, naming, detachedInstance, contrast, textOverflow, duplicateName, imageNaming, componentProps]
+    reportViolationsInReply: true
+    # Export and verification
+    verifyAfterDraw: true
+    autoExportImages: false
+    exportFormat: png                 # png | jpg | svg
+    exportScale: 2                    # 0.5 ~ 4
+    exportScope: frame                # frame | selection
+    saveScreenshotPath: ""            # empty = workspace default
+    # Permissions
+    allowCreatePages: true
+    allowCreateComponents: false
+    variantNamingHint: ""             # empty = follow the file
+    allowDetachInstance: false
+    allowDeleteNodes: false
+    protectedLayerNames: []           # layer names that are out of scope
+    # Connection parameters
+    mcpPort: ""                       # empty = read it from EX Mini
     toolCallTimeoutMs: 120000
+    startupTimeoutMs: 15000
+    closeTimeoutMs: 5000
+    toolLoading: eager
+    reconnectEnabled: true
+    reconnectInitialDelayMs: 500
+    reconnectMaxDelayMs: 30000
+    reconnectMaxAttempts: 10
+    catalogDescriptionMaxLength: 160
 ```
 
-Then restart DSH — the profile patch layer is read and applied at startup.
+Then restart DSH — the profile patch layer is read and applied at startup. Working-rule switches changed through the graphical settings are written by DSH and take effect immediately, with no restart.
 
 ### Using EX Mini without this plugin
 
@@ -303,6 +661,20 @@ dsh plugin --profile <your-profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 ```
 
 Then enable it on the **Plugins** page and open a new session.
+
+#### Replacing the icon
+
+DSH reads the plugin icon when the plugin row is registered, under three hard rules:
+
+1. **256 KiB maximum.** An oversized icon is dropped, and the detail page shows
+   “Plugin metadata error: … icon exceeds 256 KiB” while the UI falls back to the default package icon.
+   A Figma-exported SVG usually embeds a full-size bitmap as base64 (1 MB and up) and must be compressed first.
+2. **SVG, PNG, JPEG or WebP only** — the media type comes from the file extension.
+3. **The file must stay inside the package directory.** The manifest `icon` field wins over the exported
+   `<package>/icon`; for the manifest field to be read at all, `exports` must also expose `"./package.json"`.
+
+After swapping the icon, re-register the plugin row — disable and re-enable the plugin in the plugin manager.
+No DSH restart is needed.
 
 ### Known limitations
 
