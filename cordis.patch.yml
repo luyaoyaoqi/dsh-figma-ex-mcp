@@ -1,31 +1,91 @@
-# Configuration-only bundle: connects the EX Mini desktop app's local
-# Streamable HTTP MCP endpoint (http://127.0.0.1:3846/mcp) and exposes its
-# tools to the agent as mcp__figma-ex-mcp__* .
+# This bundle installs one Host plugin, dsh-figma-ex-mcp.
 #
-# The endpoint only exists while EX Mini is running, so startup failure is
-# tolerated: the client keeps retrying with the default reconnect policy and
-# the tools reappear once the app is up.
+# The plugin owns two things:
 #
-# The MCP port is configurable inside EX Mini (Settings -> AI -> Figma-EX-MCP),
-# and EX Mini persists it to:
+#   1. The MCP server row for EX Mini. It registers itself through
+#      `ctx.mcpManager`, so the connection settings (timeouts, reconnect policy,
+#      tool loading mode) come from the plugin's own configuration instead of
+#      being written a second time here.
+#
+#   2. The working rules the agent follows while drawing in Figma — component
+#      reuse, colour variables, text styles, chunked reads, export-and-check —
+#      injected into the system prompt as one section.
+#
+# Every switch is editable in the plugin's graphical settings
+# (Plugins → EX Mini Figma bridge → Settings → "Figma drawing rules"),
+# and in the profile patch for a pinned configuration:
+#
+#   ~/.dsh/profiles/<profile>/cordis.patch.yml
+#
+# The endpoint URL is resolved at start-up rather than hard-coded, because EX
+# Mini owns the port and persists it:
 #   macOS:   ~/Library/Application Support/EX Mini/ex-mcp-settings.json
 #   Windows: %APPDATA%\EX Mini\ex-mcp-settings.json
-# so the url below resolves the endpoint at start-up instead of hard-coding it.
 # Resolution order (manual first, then automatic):
 #   1. EX_MINI_MCP_URL   - full endpoint URL, e.g. http://127.0.0.1:3847/mcp
 #   2. EX_MINI_MCP_PORT  - port number, e.g. 3847
-#   3. the port recorded by EX Mini
-#   4. 3846 as the fallback
-# Re-compose the profile (restart DSH, or toggle the plugin) to pick up a
-# changed port.
+#   3. the `mcpPort` switch below - port number
+#   4. the port recorded by EX Mini
+#   5. 3846 as the fallback
+# The URL that was actually mounted is shown on the settings page.
+#
+# The connection group is read when the plugin loads: a change to it takes
+# effect the next time the plugin is reloaded, not immediately.
+#
+# The values below are the factory defaults. The settings page counts only the
+# 15 boolean switches (10 on by default). Its "Restore recommended
+# configuration" button applies the recommended set instead: the six
+# "recommended on" switches are reuseComponents, bindColorVariables,
+# useTextStyles, preferCloneOverCreate, chunkLargeReads and verifyAfterDraw,
+# plus the four that are on by default anyway — reportViolationsInReply,
+# allowCreatePages, reconnectEnabled and warnIrreversibleWrite.
 - insert:
-    - id: mcp-figma-ex
-      name: '@deepseek-ai/dsh-mcp-client'
+    - id: figma-ex-mcp
+      name: dsh-figma-ex-mcp
       config:
-        serverName: figma-ex-mcp
-        transport: streamable-http
-        url: !!js >-
-          (()=>{const fb='http://127.0.0.1:3846/mcp';try{const u=process.env.EX_MINI_MCP_URL;if(u)return u;const e=process.env.EX_MINI_MCP_PORT;if(e)return 'http://127.0.0.1:'+e+'/mcp';const fs=process.getBuiltinModule('fs');const h=process.env.HOME||'';const ap=process.env.APPDATA||'';const up=process.env.USERPROFILE||'';const ps=[h+'/Library/Application Support/EX Mini/ex-mcp-settings.json',ap+'/EX Mini/ex-mcp-settings.json',up+'/AppData/Roaming/EX Mini/ex-mcp-settings.json'];for(const p of ps){try{const j=JSON.parse(fs.readFileSync(p,'utf8'));if(j&&j.port)return 'http://127.0.0.1:'+j.port+'/mcp'}catch(e){}}return fb}catch(e){return fb}})()
-        failOnStartupError: false
-        startupTimeoutMs: 15000
+        # ── Design system constraints ──────────────────────────────────────
+        reuseComponents: true
+        bindColorVariables: true
+        useTextStyles: true
+        textStyleStrategy: library        # library | size
+        chineseFont: "Source Han Sans SC" # empty = keep whatever the file has
+        latinFont: "Inter"                # empty = keep whatever the file has
+        # ── Input and execution rules ──────────────────────────────────────
+        preferCloneOverCreate: true
+        chunkLargeReads: true
+        fillRealContent: false
+        contentDomainHint: ""             # empty = no constraint
+        autoLayout: prefer               # auto | prefer | required
+        warnIrreversibleWrite: true
+        # ── Quality checks ─────────────────────────────────────────────────
+        ruleLanguage: zh                  # zh | en
+        frameNamePattern: ""              # empty = not enforced
+        pageNamePattern: ""               # empty = not enforced
+        checkLevel: warn                  # off | warn | strict
+        checkItems: [rawHex, naming, detachedInstance, contrast, textOverflow, duplicateName, imageNaming, componentProps]
+        reportViolationsInReply: true
+        # ── Export and verification ────────────────────────────────────────
+        verifyAfterDraw: true
+        autoExportImages: false
+        exportFormat: png                 # png | jpg | svg
+        exportScale: 2                    # 0.5 ~ 4
+        exportScope: frame                # frame | selection
+        saveScreenshotPath: ""            # empty = workspace default
+        # ── Permissions ────────────────────────────────────────────────────
+        allowCreatePages: true
+        allowCreateComponents: false
+        variantNamingHint: ""             # empty = follow the file
+        allowDetachInstance: false
+        allowDeleteNodes: false
+        protectedLayerNames: []           # layer names that are out of scope
+        # ── Connection ─────────────────────────────────────────────────────
+        mcpPort: ""                       # empty = read it from EX Mini
         toolCallTimeoutMs: 120000
+        startupTimeoutMs: 15000
+        closeTimeoutMs: 5000
+        toolLoading: eager                # eager | on-demand
+        reconnectEnabled: true
+        reconnectInitialDelayMs: 500
+        reconnectMaxDelayMs: 30000
+        reconnectMaxAttempts: 10
+        catalogDescriptionMaxLength: 160

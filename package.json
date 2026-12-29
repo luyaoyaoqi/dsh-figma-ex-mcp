@@ -19,26 +19,47 @@
     "type": "git",
     "url": "git+https://github.com/luyaoyaoqi/dsh-figma-ex-mcp.git"
   },
+  "icon": "assets/icon-180.png",
   "homepage": "https://github.com/luyaoyaoqi/dsh-figma-ex-mcp#readme",
   "bugs": {
     "url": "https://github.com/luyaoyaoqi/dsh-figma-ex-mcp/issues"
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
   },
   "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json",
     "./icon": "./icon.svg"
   },
   "files": [
+    "index.js",
+    "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
-    "icon.svg"
+    "icon.svg",
+    "assets/icon-180.png"
   ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-locale"
+      ]
     }
   }
 }
