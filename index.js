@@ -62,6 +62,14 @@ const FALLBACK_MCP_URL = 'http://127.0.0.1:3846/mcp';
  * agent should draw, the fourth limits what it may change.
  */
 const GROUPS = [
+	{
+		id: 'project',
+		title: { zh: '项目约定', en: 'Project conventions' },
+		hint: {
+			zh: '这一组写的是你这个项目自己的规矩，优先于后面的通用规则。通用规则管「怎么做事」，这里管「这个项目是什么样」。',
+			en: 'This group holds the rules of your own project. They outrank the general rules below: the general rules say how to work, this says what this project looks like.',
+		},
+	},
 	{ id: 'designSystem', title: { zh: '设计系统约束', en: 'Design system constraints' } },
 	{ id: 'execution', title: { zh: '输入与执行规范', en: 'Input and execution rules' } },
 	{ id: 'quality', title: { zh: '质量校验', en: 'Quality checks' } },
@@ -148,6 +156,14 @@ const CHECK_NAMES = {
 			en: 'Name instances that are missing a component property they should carry, or whose property is unset.',
 		},
 	},
+	variableNaming: {
+		zh: '变量与集合命名',
+		en: 'variable and collection naming',
+		rule: {
+			zh: '变量集合、主题模式或变量名不合规时点名（`Collection 1`、`Mode 1` 这类默认名也算）。',
+			en: 'Name a variable collection, theme mode or variable whose name does not conform (default names like `Collection 1` or `Mode 1` count too).',
+		},
+	},
 };
 
 /**
@@ -161,7 +177,7 @@ const CHECK_NAMES = {
  * @typedef {object} SwitchSpec
  * @property {string} key - the configuration key.
  * @property {string} group - the group id the switch belongs to.
- * @property {'bool'|'enum'|'number'|'string'|'stringList'} kind - the value shape.
+ * @property {'bool'|'enum'|'number'|'string'|'stringList'|'textList'} kind - the value shape.
  * @property {unknown} default - the value used when the row leaves it out.
  * @property {string[]} [options] - the allowed values of an enum switch.
  * @property {{zh: string, en: string}} title - the short label.
@@ -172,6 +188,24 @@ const CHECK_NAMES = {
 /** @type {SwitchSpec[]} */
 const SPEC = [
 	{
+		key: 'customInstructions',
+		group: 'project',
+		kind: 'textList',
+		default: [],
+		title: { zh: '自定义项目约定', en: 'Custom project conventions' },
+		description: { zh: '这个项目自己的规矩，一条一行；写在最前面，优先于通用规则', en: "This project's own rules, one per line; they come first and outrank the general rules" },
+		detail: (value, language) => {
+			const lines = (Array.isArray(value) ? value : []).map((item) => String(item).trim()).filter((item) => item !== '');
+			if (lines.length === 0) return [];
+			return [
+				language === 'zh'
+					? '下面是本项目自己的约定，优先级高于后面的通用规则；两者冲突时以这里为准：'
+					: "These are this project's own conventions. They outrank the general rules below, and win where the two conflict:",
+				...lines.map((line) => `- ${line}`),
+			];
+		},
+	},
+	{
 		key: 'reuseComponents',
 		group: 'designSystem',
 		kind: 'bool',
@@ -179,7 +213,8 @@ const SPEC = [
 		title: { zh: '复用已有组件', en: 'Reuse existing components' },
 		description: { zh: '先找同类组件再实例化；状态走变体、文案走组件属性', en: 'Look for a matching component before drawing; state as variants, copy as component properties' },
 		rules: [
-			['true', '画图前先在当前文件找同类组件（`figma_find_nodes` 按名称/类型查），有就实例化，没有才新建。', 'Look for a matching component in the current file first (`figma_find_nodes` by name or type); instance it when one exists, draw a new one only when none does.'],
+			['true', '画图前先找现成组件（`figma_find_nodes` 按名称/类型查）：**团队库里的组件优先于文件里自建的**，有就实例化，没有才新建。', 'Look for a ready-made component first (`figma_find_nodes` by name or type): **a component from the team library outranks one drawn in this file**. Instance it when one exists, draw a new one only when none does.'],
+			['true', '库组件的主组件不在当前文件里，文件里只有它的实例——要读库组件的结构用 `await instance.getMainComponentAsync()`，`find_nodes` 找不到库里的主组件是正常的。', "A library component's main component does not live in this file; the file only holds its instances — read its structure with `await instance.getMainComponentAsync()`. `find_nodes` not finding the library's main component is expected."],
 			['true', '状态差异走同一组件的变体，文案差异走组件属性（text / boolean / instance-swap），不要为一句文案复制组件。', 'State differences become variants of one component and copy differences become component properties (text / boolean / instance-swap); never copy a component just to change a word.'],
 			['true', '改组件优先于改实例：先改主组件让所有实例跟随。确需 detach 时记录原因。', 'Change the component before changing an instance: edit the main component and let every instance follow. If a detach is truly needed, record why.'],
 		],
@@ -193,7 +228,8 @@ const SPEC = [
 		description: { zh: '颜色绑变量或样式，不写裸 HEX', en: 'Bind colors to variables or styles, never raw HEX' },
 		rules: [
 			['true', '颜色优先绑定已有的颜色变量或样式（读 `figma_get_styles_and_variables`），不要写裸 HEX。', 'Bind colors to the existing variables or styles (read `figma_get_styles_and_variables`) instead of writing raw HEX.'],
-			['true', '确实没有对应变量时才用裸值，并说明这是临时值。', 'Use a raw value only when no variable exists for it, and say that it is temporary.'],
+			['true', '确实没有对应变量时，**新建一个语义变量**（名字按项目的变量命名约定）再绑上去——新建变量比写裸值更安全，也才能被复用和换肤。', 'When no variable exists for a colour, **create a semantic variable** (named by the project\'s variable naming convention) and bind that — a new variable beats a raw value, and it can be reused and re-themed.'],
+			['true', '只有当这个值确实是临时值、不会复用、也不参与换肤时才写裸 HEX，并说明这是临时值。', 'Write a raw HEX only when the value really is throwaway — not reused, not part of a theme — and say that it is temporary.'],
 			['true', '复用远程库变量时保留 `boundVariables.color` 别名；用 `figma.variables.setBoundVariableForPaint` 绑定。', 'When reusing a library variable keep the `boundVariables.color` alias; bind with `figma.variables.setBoundVariableForPaint`.'],
 			['true', '写 `fills` / `strokes` 时：`"#RRGGBB"` / `"#RRGGBBAA"` 简写最省事；必须传标准 `Paint[]` 时，里面的 `color` 是 `{r, g, b}` **0 到 1** 的小数，透明度另放在外层 `opacity`——写成 0-255 会得到全黑或全白。', 'When writing `fills` / `strokes`: the `"#RRGGBB"` / `"#RRGGBBAA"` shorthand is simplest; with a standard `Paint[]` the `color` is `{r, g, b}` in **0 to 1**, with transparency in the outer `opacity` — 0-255 gives you black or white.'],
 		],
@@ -223,14 +259,14 @@ const SPEC = [
 			['library', '文字样式按语义选：先读这个文件里**实际存在**的样式（`figma_get_styles_and_variables`），再按文案角色（正文 / 小字 / 标题）挑最贴近的一个。', 'Pick text styles by meaning: read the styles this file actually has (`figma_get_styles_and_variables`) first, then choose the one closest to the role (body / caption / headline).'],
 			['library', '不要凭记忆套用别的库的样式名；库里的名字和本文件不同就以本文件为准。', 'Never apply another library\'s style names from memory; if the names differ, this file wins.'],
 			['library', '库里没有匹配样式时**退回按字号档选**，不要因为找不到样式而停下或卡住。', 'When the library has no matching style, **fall back to the size step** — never stall or block because a style was not found.'],
-			['size', '文字样式只按字号档选（见允许字号），不追求语义命名。', 'Pick text styles by size step alone (see the allowed sizes); do not chase semantic names.'],
+			['size', '文字样式只按字号档选，不追求语义命名。', 'Pick text styles by size step alone; do not chase semantic names.'],
 		],
 	},
 	{
 		key: 'chineseFont',
 		group: 'designSystem',
 		kind: 'string',
-		default: 'Source Han Sans SC',
+		default: '',
 		width: 180,
 		title: { zh: '中文主字体', en: 'Chinese font' },
 		description: { zh: '中文用哪个字体家族（留空 = 沿用文件里已有的）', en: 'Which family Chinese text uses (empty = keep whatever the file has)' },
@@ -243,7 +279,7 @@ const SPEC = [
 		key: 'latinFont',
 		group: 'designSystem',
 		kind: 'string',
-		default: 'Inter',
+		default: '',
 		width: 180,
 		title: { zh: '数字西文字体', en: 'Latin and number font' },
 		description: { zh: '数字、英文与代码用哪个字体（留空 = 沿用文件里已有的）', en: 'Which font numbers, English and code use (empty = keep whatever the file has)' },
@@ -251,6 +287,68 @@ const SPEC = [
 			['__set__', '数字、英文与代码用 `{value}`。', 'Numbers, English and code use `{value}`.'],
 			['__default__', '数字、英文与代码沿用文件里已有的西文字体。', 'Numbers, English and code keep the Latin font the file already uses.'],
 		],
+	},
+	{
+		key: 'libraryHint',
+		group: 'designSystem',
+		kind: 'string',
+		default: '',
+		width: 220,
+		title: { zh: '引用的 UI 设计库', en: 'Referenced UI library' },
+		description: { zh: '这个项目引用哪个团队库（留空 = 不限定）', en: 'Which team library this project uses (empty = no constraint)' },
+		rules: [
+			['__set__', '本项目引用的 UI 设计库：{value}。库里的组件、变量与样式优先于文件里自建的；库里没有的，再按业务需要新建。', 'The UI library this project uses: {value}. The library\'s components, variables and styles come first; only what the library does not cover is drawn new, for the business at hand.'],
+		],
+	},
+	{
+		key: 'themeModes',
+		group: 'designSystem',
+		kind: 'stringList',
+		default: [],
+		freeform: true,
+		title: { zh: '主题模式', en: 'Theme modes' },
+		description: { zh: '变量集合里的主题模式名（留空 = 不限定）', en: 'The theme modes of the variable collection (empty = no constraint)' },
+		detail: (value, language) => {
+			const modes = (Array.isArray(value) ? value : []).map((item) => String(item).trim()).filter((item) => item !== '');
+			if (modes.length === 0) return [];
+			return [
+				language === 'zh'
+					? `本文件的主题模式：${modes.join('、')}。切换配色风格时**只改变量在各模式下的取值**，不要改组件结构，也不要另建一套平行的颜色变量。`
+					: `The theme modes in this file: ${modes.join(', ')}. Switching a colour style changes **the variable values per mode** — not the component structure, and never a parallel set of colour variables.`,
+			];
+		},
+	},
+	{
+		key: 'variableNamingHint',
+		group: 'designSystem',
+		kind: 'string',
+		default: '',
+		width: 220,
+		title: { zh: '变量命名约定', en: 'Variable naming convention' },
+		description: { zh: '变量怎么命名（如 `brand/500`；留空 = 沿用文件里既有的）', en: 'How variables are named (e.g. `brand/500`; empty = follow the file)' },
+		rules: [
+			['__set__', '变量命名约定：{value}。新建变量时按这个约定命名，不要另起一套。', 'The variable naming convention: {value}. Name new variables by it; do not start a second convention.'],
+		],
+	},
+	{
+		key: 'iconSize',
+		group: 'designSystem',
+		kind: 'number',
+		default: 0,
+		min: 0,
+		max: 512,
+		step: 1,
+		title: { zh: '图标组件尺寸', en: 'Icon component size' },
+		description: { zh: '图标主组件的画布边长（0 = 不限制）', en: 'The canvas side of an icon main component (0 = no constraint)' },
+		detail: (value, language) => {
+			const size = Number(value);
+			if (!Number.isFinite(size) || size <= 0) return [];
+			return [
+				language === 'zh'
+					? `图标做成组件，主组件画布 ${size}×${size}。不要靠缩放实例来凑尺寸——缩放会让图标和内部文字变形；需要别的尺寸就用变体。`
+					: `Icons become components on a ${size}×${size} canvas. Do not scale instances to fit — scaling distorts the icon and any text inside; use a variant when another size is needed.`,
+			];
+		},
 	},
 	{
 		key: 'preferCloneOverCreate',
@@ -263,6 +361,7 @@ const SPEC = [
 			['true', '新建图层前先找一个同类型参照图层，clone 其样式再改文案 —— 这样天然带变量绑定与字重。', 'Before creating a layer, find a similar one and clone its styling, then change the text — the clone keeps its variable bindings and weights.'],
 			['true', '优先复制现成节点而不是手写等价样式：读源节点的 `fills`/`effects`/`strokes` 再赋给目标节点，会一并带上变量绑定。', 'Prefer copying an existing node over hand-writing an equivalent: read the source `fills`/`effects`/`strokes` and assign them to the target, which carries the variable bindings along.'],
 			['true', '文件里已有的圆角、间距、字号就是本项目的刻度：新画的东西跟同类节点保持同一量级，不要自创一档。', 'The radii, spacings and sizes already in the file are this project\'s scale: keep new work on the same measure as its neighbours instead of inventing a step.'],
+			['true', '不要新建一个重复的画板来改内容——改动在既有画板上原地做。', 'Do not create a duplicate frame to change content in — edit the existing frame in place.'],
 		],
 	},
 	{
@@ -315,6 +414,7 @@ const SPEC = [
 		rules: [
 			['*', '用 Auto Layout 建容器时：`layoutMode` 选 `VERTICAL` / `HORIZONTAL`，`itemSpacing` 与 `padding*` 写明确的值，对齐用 `primaryAxisAlignItems` / `counterAxisAlignItems`；要固定高度就把 `layoutSizingVertical` 设成 `"FIXED"` 并显式给高度，否则容器纵向 hug 内容、高度会随文字变化。', 'When building a container with Auto Layout: pick `VERTICAL` / `HORIZONTAL` for `layoutMode`, give `itemSpacing` and `padding*` explicit values, align with `primaryAxisAlignItems` / `counterAxisAlignItems`; to pin the height set `layoutSizingVertical` to `"FIXED"` and pass an explicit height, otherwise the container hugs its content vertically and the height follows the text.'],
 			['*', 'Auto Layout 的字段只有 `create_nodes` 能直接写；`modify_nodes` 不含布局字段，要改既有节点的布局走 `figma_eval`。', 'Only `create_nodes` takes the Auto Layout fields directly; `modify_nodes` has no layout fields, so changing an existing node\'s layout goes through `figma_eval`.'],
+			['*', 'Auto Layout 容器里只有个别元素要固定位置时，把它的 `layoutPositioning` 设成 `"ABSOLUTE"`——容器本身仍然是 Auto Layout，只有这一个子元素脱离出去。整块放弃 Auto Layout（海报、插画、图表、像素级还原）是另一回事。', 'When only one element inside an Auto Layout container needs a fixed position, set its `layoutPositioning` to `"ABSOLUTE"` — the container stays on Auto Layout and just that child steps out. Giving up on Auto Layout for a whole board (posters, illustrations, charts, pixel-accurate reproductions) is a different thing.'],
 			['auto', '新建容器前先看同类节点：文件里的容器用了 Auto Layout 就跟着用，没用就保持绝对定位——新东西要和这个文件的习惯一致。', 'Before creating a container, look at its neighbours: if the file\'s containers use Auto Layout, use it; if not, keep absolute positioning — new work should match the file\'s habit.'],
 			['prefer', '新建容器尽量用 Auto Layout，而不是用绝对定位堆位置；但海报、插画、图表、像素级还原既有画面这类固定排版除外。', 'Prefer Auto Layout over stacking things at absolute positions; fixed layouts (posters, illustrations, charts, pixel-accurate reproductions of an existing screen) are the exception.'],
 			['required', '所有**新建**容器一律用 Auto Layout；**既有容器不改造**——给老画板加 Auto Layout 会重排子元素、造成位移，而画布写入不可撤销。', 'Every **new** container uses Auto Layout; leave existing containers alone — switching an old frame to Auto Layout reflows its children and shifts the layout, and canvas writes cannot be undone.'],
@@ -387,7 +487,6 @@ const SPEC = [
 		description: { zh: '新建 Figma 页面叫什么（留空 = 不强制）', en: 'What a new Figma page is called (empty = not enforced)' },
 		rules: [
 			['__set__', '新建的 Figma 页面命名为 `{value}`，占位符照这个结构替换成实际内容。', 'Name a new Figma page `{value}`, replacing the placeholders with the real content.'],
-			['__set__', '不新建重复画板，改动在既有画板上原地做。', 'Do not duplicate a frame; edit the existing one in place.'],
 		],
 	},
 	{
@@ -399,7 +498,7 @@ const SPEC = [
 		title: { zh: '校验强度', en: 'Check level' },
 		description: { zh: '关 / 提示 / 严格（严格也只是点名，不拦截）', en: 'Off / warn / strict (strict still only names, never blocks)' },
 		rules: [
-			['strict', '校验从严：任何不合规项（裸色、超出白名单的字号/圆角/间距、命名不合规、实例被 detach）都必须在最终回报里逐条点名，不能只在心里记下。', 'Check strictly: every violation (raw colour, a size or radius or spacing outside the whitelist, a non-conforming name, a detached instance) must be listed one by one in the final report.'],
+			['strict', '校验从严：任何不合规项（裸色、命名不合规、实例被 detach、文本溢出、同名图层等）都必须在最终回报里逐条点名，不能只在心里记下。', 'Check strictly: every violation (raw colour, a non-conforming name, a detached instance, clipped text, duplicate layer names, and the rest) must be listed one by one in the final report.'],
 			['warn', '校验照常进行：不合规项在最终回报里点名即可。', 'Run the checks as usual: name each violation in the final report.'],
 		],
 	},
@@ -407,7 +506,7 @@ const SPEC = [
 		key: 'checkItems',
 		group: 'quality',
 		kind: 'stringList',
-		default: ['rawHex', 'naming', 'detachedInstance', 'contrast', 'textOverflow', 'duplicateName', 'imageNaming', 'componentProps'],
+		default: ['rawHex', 'naming', 'variableNaming', 'detachedInstance', 'contrast', 'textOverflow', 'duplicateName', 'imageNaming', 'componentProps'],
 		title: { zh: '参与校验的项目', en: 'Checks to run' },
 		description: { zh: '参与校验的项目', en: 'Which checks take part' },
 		detail: (value, language) => {
@@ -497,13 +596,41 @@ const SPEC = [
 		key: 'allowCreateComponents',
 		group: 'permissions',
 		kind: 'bool',
-		default: false,
+		default: true,
 		title: { zh: '允许新建主组件', en: 'May create main components' },
-		description: { zh: '允许新建主组件（默认只实例化）', en: 'May create main components (instances only by default)' },
+		description: { zh: '允许新建主组件（库里没有的业务组件是正常产出）', en: 'May create main components (a business component the library lacks is normal work)' },
 		rules: [
-			['true', '可以新建主组件，但必须沿用这个文件里既有组件集的变体命名规范，并在回报里说明为何要新建。', 'You may create main components, but they must follow the variant naming scheme the existing component set in this file already uses, and the report says why a new one was needed.'],
+			['true', '可以新建主组件：先确认引用的库里确实没有能覆盖这个结构的组件，再用**这个文件里既有组件集的变体命名规范**命名，并在回报里说明为何要新建。', 'You may create main components: first confirm that the library really has nothing covering this structure, then name it by **the variant naming scheme the existing component set in this file already uses**, and say in the report why a new one was needed.'],
+			['true', '只服务这条业务线的组件（库里没有、别的项目也用不上）是正常产出，不是例外。', 'A component that serves only this business line — absent from the library and useful nowhere else — is normal work, not an exception.'],
+			['true', '但不要为了图省事就复制一份既有组件出来：复制出来的东西要能说出它和原组件的区别。', 'But do not copy an existing component out of convenience: a copied component has to be able to state how it differs from the original.'],
 			['false', '默认不新建主组件，只实例化既有组件。', 'Do not create main components by default; instance the existing ones.'],
 			['false', '例外：既有组件确实覆盖不到这个结构时，可以新建，但必须沿用既有组件集的变体命名规范，并在回报里写清「为什么新建、为什么不能实例化」——不要为了图省事就复制一份组件出来。', 'Exception: when the existing components genuinely cannot cover this structure you may create one, but it must follow the existing variant naming scheme, and the report must say why you created it and why instancing would not work — do not copy a component out of convenience.'],
+		],
+	},
+	{
+		key: 'allowCreateStyles',
+		group: 'permissions',
+		kind: 'bool',
+		default: true,
+		title: { zh: '允许新建样式', en: 'May create styles' },
+		description: { zh: '允许新建文字样式与颜色样式', en: 'May create text styles and paint styles' },
+		rules: [
+			['true', '可以新建文字样式与颜色样式，但必须按这个文件里既有的样式命名方式命名，并在回报里说明为何要新建。', 'You may create text styles and paint styles, but they must be named the way this file already names its styles, and the report says why a new one was needed.'],
+			['true', '样式和变量一样是**可复用的资产**：只服务一条业务线的样式同样值得建，建好之后要能在别处引用。', 'A style is a reusable asset, like a variable: a style that serves one business line still deserves to exist, and once it does it should be usable elsewhere.'],
+			['false', '不要新建样式；用既有的样式，确实没有就在回报里说明缺什么。', 'Do not create styles; use the existing ones, and say in the report what is missing when none fits.'],
+		],
+	},
+	{
+		key: 'allowPrototypeLinks',
+		group: 'permissions',
+		kind: 'bool',
+		default: false,
+		title: { zh: '允许设置原型交互', en: 'May set prototype links' },
+		description: { zh: '允许给节点加原型连接与触发方式', en: 'May add prototype reactions to nodes' },
+		rules: [
+			['true', '可以设置原型交互：用 `setReactionsAsync` 给节点加连接，写清触发方式（点击 / 悬停 / 按键）和目标节点。', 'You may set up prototype interactions: add reactions with `setReactionsAsync`, stating the trigger (click / hover / key) and the target node.'],
+			['true', '只做原型连接；**动画做不了**——`transitions` / `setTransitionsAsync` 在这套接口里不存在，需要动效的交给人工在 Figma 里做。', 'Prototype links only — **animation is not available**: `transitions` / `setTransitionsAsync` do not exist in this interface, so motion is left to a person in Figma.'],
+			['false', '不要设置原型交互连接；原型交互由人工在 Figma 里做。做不了的事不要假装做了。', 'Do not set prototype reactions; they are left to a person in Figma. Never pretend to have done something you cannot do.'],
 		],
 	},
 	{
@@ -720,6 +847,11 @@ function schemaFor(spec) {
 			return described(z.string().default(spec.default));
 		case 'stringList':
 			return described(z.array(String).default(spec.default));
+		case 'textList':
+			// A list of whole sentences, each of which may run to a line or
+			// more: the same array shape, but the page renders each entry as
+			// its own multi-line box.
+			return described(z.array(String).default(spec.default));
 		case 'enum':
 			return described(z.union(spec.options ?? []).default(spec.default));
 		default:
@@ -831,6 +963,10 @@ const FIELDS_JSON = JSON.stringify(
 				// A free-form list takes any value, so the page shows an input
 				// instead of a fixed set of chips.
 				if (spec.freeform) field.freeform = true;
+			} else if (spec.kind === 'textList') {
+				// Each entry is a whole sentence, so the page gives every one
+				// of them a multi-line box of its own.
+				field.multiline = true;
 			} else if (spec.kind === 'number') {
 				field.min = spec.min ?? 0.5;
 				field.max = spec.max ?? 4;
@@ -910,6 +1046,9 @@ function resolveConfig(raw) {
 				resolved[spec.key] = typeof value === 'string' ? value : spec.default;
 				break;
 			case 'stringList':
+				resolved[spec.key] = Array.isArray(value) ? value.map(String) : spec.default;
+				break;
+			case 'textList':
 				resolved[spec.key] = Array.isArray(value) ? value.map(String) : spec.default;
 				break;
 			case 'enum':

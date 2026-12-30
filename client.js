@@ -28,6 +28,7 @@ window.__ModuleLoader__.load({
 		 * instead of nothing.
 		 */
 		const FALLBACK_GROUPS = [
+			{ id: 'project', title: { zh: '项目约定', en: 'Project conventions' } },
 			{ id: 'designSystem', title: { zh: '设计系统约束', en: 'Design system constraints' } },
 			{ id: 'execution', title: { zh: '输入与执行规范', en: 'Input and execution rules' } },
 			{ id: 'quality', title: { zh: '质量校验', en: 'Quality checks' } },
@@ -82,6 +83,19 @@ window.__ModuleLoader__.load({
 			const [, bump] = React.useState(0);
 			// Values being typed but not yet accepted by the Host, by key.
 			const [drafts, setDrafts] = React.useState({});
+			// The Host's latest values, so a write scheduled a moment ago
+			// compares against what is really stored, not against a snapshot.
+			const valuesRef = React.useRef({});
+			// Pending saves for the multi-line lists, by key.
+			const listTimers = React.useRef({});
+
+			React.useEffect(
+				() => () => {
+					const timers = listTimers.current;
+					for (const key of Object.keys(timers)) clearTimeout(timers[key]);
+				},
+				[],
+			);
 
 			React.useEffect(
 				() =>
@@ -95,6 +109,7 @@ window.__ModuleLoader__.load({
 
 			const snapshot = form.getSnapshot();
 			const values = snapshot.value ?? {};
+			valuesRef.current = values;
 			// The endpoint the MCP row was mounted with, published by the Host.
 			const endpoint = typeof values.__endpoint === 'string' ? values.__endpoint : '';
 			const ready = snapshot.status === 'ready';
@@ -189,6 +204,38 @@ window.__ModuleLoader__.load({
 				} else if (event.key === 'Escape') {
 					dropDraft(key);
 				}
+			};
+
+			/**
+			 * Save a list of sentences after a short pause in typing.
+			 *
+			 * A long entry is otherwise only written when the box loses
+			 * focus, and a click on text that cannot take focus never blurs
+			 * it — the words would be lost. The pause saves them anyway, and
+			 * the blur still writes immediately for anyone who moves on.
+			 * @param {string} key - the setting's name.
+			 * @param {string[]} list - the entries as they stand.
+			 */
+			const scheduleListSave = (key, list) => {
+				const timers = listTimers.current;
+				if (timers[key]) clearTimeout(timers[key]);
+				timers[key] = setTimeout(() => {
+					delete timers[key];
+					const cleaned = list.map((item) => String(item).trim()).filter((item) => item !== '');
+					const stored = Array.isArray(valuesRef.current[key]) ? valuesRef.current[key].map(String) : [];
+					const same =
+						JSON.stringify(cleaned) ===
+						JSON.stringify(stored.map((item) => item.trim()).filter((item) => item !== ''));
+					if (!same) commit(key, cleaned);
+				}, 1200);
+			};
+
+			/** Drop a pending save for one list. */
+			const cancelListSave = (key) => {
+				const timers = listTimers.current;
+				if (!timers[key]) return;
+				clearTimeout(timers[key]);
+				delete timers[key];
 			};
 
 			/**
@@ -304,6 +351,114 @@ window.__ModuleLoader__.load({
 								optionTitle(key, option),
 							);
 						}),
+					);
+				} else if (kind === 'textList') {
+					// A list of whole sentences, each of which may run to a line
+					// or more. Every entry gets its own multi-line box, so a
+					// long convention stays readable instead of being squeezed
+					// into a chip.
+					const current = Array.isArray(drafts[key])
+						? drafts[key]
+						: (Array.isArray(values[key]) ? values[key].map(String) : []);
+					const clean = (list) => list.map((item) => String(item).trim()).filter((item) => item !== '');
+					const host = clean(Array.isArray(values[key]) ? values[key] : []);
+					const setEntries = (list) => setDrafts((previous) => ({ ...previous, [key]: list }));
+					const flush = () => {
+						cancelListSave(key);
+						if (JSON.stringify(clean(current)) === JSON.stringify(host)) return;
+						commit(key, clean(current));
+					};
+					const buttonStyle = {
+						padding: '0 6px',
+						fontSize: '13px',
+						lineHeight: '20px',
+						fontFamily: 'inherit',
+						color: 'inherit',
+						background: 'transparent',
+						border: 'none',
+						cursor: editable ? 'pointer' : 'not-allowed',
+						opacity: editable ? 1 : 0.6,
+					};
+					control = h(
+						'div',
+						{
+							className: 'figma-ex-mcp-texts',
+							style: { display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' },
+						},
+						...current.map((entry, index) =>
+							h(
+								'div',
+								{
+									key: index,
+									style: { display: 'flex', alignItems: 'flex-start', gap: '8px' },
+								},
+								h('textarea', {
+									value: entry,
+									disabled: !editable,
+									rows: 3,
+									spellCheck: false,
+									placeholder: '写一条这个项目自己的约定',
+									'aria-label': `${title(key)} ${index + 1}`,
+									style: {
+										...CONTROL_STYLE,
+										flex: '1 1 auto',
+										minWidth: '0',
+										minHeight: '64px',
+										resize: 'vertical',
+										cursor: editable ? 'text' : 'not-allowed',
+									},
+									onChange: (event) => {
+										const next = current.map((item, at) => (at === index ? event.target.value : item));
+										setEntries(next);
+										scheduleListSave(key, next);
+									},
+									onBlur: flush,
+								}),
+								h(
+									'button',
+									{
+										type: 'button',
+										'aria-label': `remove ${index + 1}`,
+										disabled: !editable,
+										style: { ...buttonStyle, flex: 'none', padding: '4px 6px' },
+										onClick: () => {
+											cancelListSave(key);
+											const next = current.filter((_, at) => at !== index);
+											setEntries(next);
+											commit(key, clean(next));
+										},
+									},
+									'×',
+								),
+							),
+						),
+						h(
+							'button',
+							{
+								type: 'button',
+								disabled: !editable,
+								style: { ...buttonStyle, alignSelf: 'flex-start', border: '1px solid rgba(128,128,128,0.28)', borderRadius: '8px', padding: '4px 12px' },
+								onClick: () => setEntries([...current, '']),
+							},
+							'＋ 添加一条',
+						),
+					);
+					return h(
+						'div',
+						{
+							key,
+							className: 'figma-ex-mcp-row figma-ex-mcp-row-control',
+							style: {
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'stretch',
+								gap: '8px',
+								paddingTop: '8px',
+								paddingBottom: '8px',
+							},
+						},
+						textBlock(key, `${id}-label`, null),
+						control,
 					);
 				} else if (kind === 'stringList') {
 					const current = Array.isArray(values[key]) ? values[key].map(String) : [];
@@ -667,11 +822,16 @@ window.__ModuleLoader__.load({
 					() =>
 						ctx.locale.register(LOCALE, {
 							zh: {
-								nav: 'Figma 绘制规则',
-								hint: '这些设置决定智能体在 Figma 里绘制时遵守哪些规则，改动即时生效。',
-								count: '规则开关已启用 {count} / {total} 项',
-								restore: '恢复推荐配置',
-								'note.reuseComponents': '先找同类组件再实例化；状态走变体、文案走组件属性',
+							nav: 'Figma 绘制规则',
+							hint: '这些设置决定智能体在 Figma 里绘制时遵守哪些规则，改动即时生效。',
+							count: '规则开关已启用 {count} / {total} 项',
+							restore: '恢复推荐配置',
+							'note.customInstructions': '这个项目自己的规矩，一条一行；写在最前面，优先于通用规则',
+							'note.libraryHint': '这个项目引用哪个团队库；留空则不限定',
+							'note.themeModes': '变量集合里的主题模式名；留空则不限定',
+							'note.variableNamingHint': '变量怎么命名；留空则沿用文件里既有的',
+							'note.iconSize': '图标主组件的画布边长；0 表示不限制',
+							'note.reuseComponents': '先找同类组件再实例化；状态走变体、文案走组件属性',
 								'note.bindColorVariables': '颜色绑变量或样式，不写裸 HEX',
 							'note.useTextStyles': '字号字重只来自文字样式或变量',
 							'note.textStyleStrategy': '按语义选远程库样式，或只按字号档',
@@ -696,7 +856,9 @@ window.__ModuleLoader__.load({
 							'note.exportScope': '当前画板 / 当前选区',
 							'note.saveScreenshotPath': '固定落盘目录（留空则用工作区默认）',
 							'note.allowCreatePages': '允许新建 Figma 页面',
-							'note.allowCreateComponents': '允许新建主组件（默认只实例化）',
+							'note.allowCreateComponents': '允许新建主组件；库里没有的业务组件是正常产出',
+							'note.allowCreateStyles': '允许新建文字样式与颜色样式',
+							'note.allowPrototypeLinks': '允许给节点加原型连接与触发方式',
 							'note.variantNamingHint': '变体属性怎么命名；留空则沿用文件里既有的',
 							'note.allowDetachInstance': '允许把实例 detach 成普通图层',
 							'note.allowDeleteNodes': '允许删除节点',
@@ -715,9 +877,14 @@ window.__ModuleLoader__.load({
 							en: {
 								nav: 'Figma drawing rules',
 								hint: 'These settings decide which rules the agent follows while drawing in Figma. Changes take effect immediately.',
-								count: 'Rule switches on: {count} / {total}',
-								restore: 'Restore recommended configuration',
-								'note.reuseComponents': 'Look for a matching component before drawing; state as variants, copy as component properties',
+							count: 'Rule switches on: {count} / {total}',
+							restore: 'Restore recommended configuration',
+							'note.customInstructions': "This project's own rules, one per line; they come first and outrank the general rules",
+							'note.libraryHint': 'Which team library this project uses; empty means no constraint',
+							'note.themeModes': 'The theme modes of the variable collection; empty means no constraint',
+							'note.variableNamingHint': 'How variables are named; empty follows the file',
+							'note.iconSize': 'The canvas side of an icon main component; 0 means no constraint',
+							'note.reuseComponents': 'Look for a matching component before drawing; state as variants, copy as component properties',
 								'note.bindColorVariables': 'Bind colors to variables or styles, never raw HEX',
 								'note.useTextStyles': 'Take font size and weight from text styles or variables only',
 							'note.textStyleStrategy': 'Pick a library text style by meaning, or by size step alone',
@@ -742,7 +909,9 @@ window.__ModuleLoader__.load({
 								'note.exportScope': 'Current frame / current selection',
 								'note.saveScreenshotPath': 'Fixed output directory (empty means the workspace default)',
 							'note.allowCreatePages': 'May create Figma pages',
-							'note.allowCreateComponents': 'May create main components (instances only by default)',
+							'note.allowCreateComponents': 'May create main components; a business component the library lacks is normal work',
+							'note.allowCreateStyles': 'May create text styles and paint styles',
+							'note.allowPrototypeLinks': 'May add prototype reactions to nodes',
 							'note.variantNamingHint': 'How variant properties are named; empty follows the file',
 							'note.allowDetachInstance': 'May detach an instance into plain layers',
 							'note.allowDeleteNodes': 'May delete nodes',
