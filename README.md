@@ -111,7 +111,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 关掉某条，那条规则就不出现；**校验只点名、不阻断**，不会拦截任何工具调用。
 第七组「连接参数」不进提示词，它决定 MCP 服务行怎么挂载。
 
-共 **47 项**，分 7 组：17 个布尔开关（标题旁的计数只统计它们）、7 个枚举、9 个字符串、8 个数字、3 个列表。
+共 **47 项**，分 7 组：17 个布尔开关（标题旁的计数只统计它们）、7 个枚举、10 个字符串、9 个数字、3 个列表、1 个多行文本列表。
 
 这套配置分三层：
 
@@ -195,9 +195,9 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | `ruleLanguage` | `zh` \| `en` | `zh` | `zh` | 系统提示里的规则用哪种语言写（Host 没有会话语言可跟随，只能手动选） |
 | `frameNamePattern` | 字符串 | `""` | `""` | 新画板叫什么（如 `{模块}-{序号}-{状态}`）；留空 = 不强制 |
 | `pageNamePattern` | 字符串 | `""` | `""` | 新建 Figma 页面叫什么（如 `V{版本}-{业务线}-{主题}`）；留空 = 不强制 |
-| `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | 校验强度；`strict` 也只是逐条点名，不接 `tools.guard()` |
+| `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | 校验强度；`off` 时 `checkItems` 的检查项不再输出；`strict` 也只是逐条点名，不接 `tools.guard()` |
 | `checkItems` | 列表（9 项） | 全选 | 全选 | 参与校验的项目：裸 HEX、命名、**变量与集合命名**、被 detach 的实例、对比度、文本溢出、同名图层、图片命名、组件属性缺失。**每一项都会带上自己的一句说明** |
-| `reportViolationsInReply` | bool | **开** | 开 | 违规写进最终回报 |
+| `reportViolationsInReply` | bool | **开** | 开 | 违规写进最终回报；`checkLevel: off` 时本条不输出 |
 
 #### 出图与验收
 
@@ -497,7 +497,7 @@ Seven groups of settings: the first holds **your project's own conventions**, th
 
 These switches add rules to a system-prompt section the agent reads while drawing. Turning one off removes its rule; **checks only name problems, they never block**, so no tool call is ever intercepted.
 
-**47 items in 7 groups**: 17 boolean switches (the counter next to the title counts only these), 7 enums, 9 strings, 8 numbers and 3 lists.
+**47 items in 7 groups**: 17 boolean switches (the counter next to the title counts only these), 7 enums, 10 strings, 9 numbers, 3 lists and 1 multi-line text list.
 
 The settings sit in three layers:
 
@@ -578,9 +578,9 @@ the conventions of its own business.
 | `ruleLanguage` | `zh` \| `en` | `zh` | `zh` | Which language the rules in the system prompt are written in (the Host has no session language to follow) |
 | `frameNamePattern` | string | `""` | `""` | What a new frame is called; empty means not enforced |
 | `pageNamePattern` | string | `""` | `""` | What a new Figma page is called; empty means not enforced |
-| `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | Check strictness; `strict` still only names each violation, no `tools.guard()` |
+| `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | Check strictness; `off` drops the `checkItems` lines from the prompt; `strict` still only names each violation, no `tools.guard()` |
 | `checkItems` | list (9) | all | all | Checks in play: raw HEX, naming, **variable and collection naming**, detached instances, contrast, text overflow, duplicate names, image naming, missing component properties. **Each one carries its own instruction** |
-| `reportViolationsInReply` | bool | **on** | on | Put violations into the final report |
+| `reportViolationsInReply` | bool | **on** | on | Put violations into the final report; not output while `checkLevel: off` |
 
 ##### Export and verification
 

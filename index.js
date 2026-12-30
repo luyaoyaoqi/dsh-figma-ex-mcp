@@ -450,7 +450,7 @@ const SPEC = [
 		description: { zh: '写完出图验收，再继续改', en: 'Export and check the result after each write' },
 		rules: [
 			['true', '每次写完画布，用 `figma_export_image` 出图并**读图核对**，再继续改——画布写入不可撤销，而节点树里看不出排版塌没塌、文字溢没溢出。', 'After every write, export with `figma_export_image` and read the image back before continuing — canvas writes cannot be undone, and the node tree does not show whether the layout collapsed or the text overflowed.'],
-			['true', '验收用的导出**不必带 `savePath`**：MCP 会把图直接返回给模型。落盘留给真正要交付给用户的图（见「导出图片落盘」）。', 'A verification export does not need `savePath`: the MCP tool returns the image to the model directly. Leave writing files to the images you actually hand to the user (see "Save exported images to disk").'],
+			['true', '验收用的导出**不必带 `savePath`**：MCP 会把图直接返回给模型。落盘留给真正要交付给用户的图。', 'A verification export does not need `savePath`: the MCP tool returns the image to the model directly. Leave writing files to the images you actually hand to the user.'],
 			['true', '边画边看，别攒到最后；出图只覆盖当前画板或选区，不要导出整页。', 'Check as you go rather than at the end; export the current frame or selection, never the whole page.'],
 		],
 	},
@@ -500,6 +500,7 @@ const SPEC = [
 		rules: [
 			['strict', '校验从严：任何不合规项（裸色、命名不合规、实例被 detach、文本溢出、同名图层等）都必须在最终回报里逐条点名，不能只在心里记下。', 'Check strictly: every violation (raw colour, a non-conforming name, a detached instance, clipped text, duplicate layer names, and the rest) must be listed one by one in the final report.'],
 			['warn', '校验照常进行：不合规项在最终回报里点名即可。', 'Run the checks as usual: name each violation in the final report.'],
+			['off', '本次不做质量校验：不要检查、也不要回报上面这些违规项。', 'Do not run quality checks this time: do not check for, or report, any of the violations above.'],
 		],
 	},
 	{
@@ -509,7 +510,12 @@ const SPEC = [
 		default: ['rawHex', 'naming', 'variableNaming', 'detachedInstance', 'contrast', 'textOverflow', 'duplicateName', 'imageNaming', 'componentProps'],
 		title: { zh: '参与校验的项目', en: 'Checks to run' },
 		description: { zh: '参与校验的项目', en: 'Which checks take part' },
-		detail: (value, language) => {
+		// `config` is the whole resolved configuration, so this item can step
+		// aside when the check level is off. The check level is the master
+		// switch: a list of checks that keeps demanding a report while the
+		// level says off is a contradiction in the prompt.
+		detail: (value, language, config) => {
+			if (config?.checkLevel === 'off') return [];
 			const picked = Array.isArray(value) ? value.filter((key) => CHECK_NAMES[key] !== undefined) : [];
 			if (picked.length === 0) return [];
 			const names = picked.map((key) => CHECK_NAMES[key][language]).join(language === 'zh' ? '、' : ', ');
@@ -1079,12 +1085,14 @@ function resolveConfig(raw) {
  * @param {SwitchSpec} spec - the switch.
  * @param {unknown} value - the switch's current value.
  * @param {'zh'|'en'} language - the language to write in.
+ * @param {Record<string, unknown>} [config] - the whole resolved configuration,
+ *   for a switch whose text depends on another switch as well.
  * @returns the rule text, or an empty string when the switch says nothing.
  */
-function ruleFor(spec, value, language) {
+function ruleFor(spec, value, language, config) {
 	// A switch whose text depends on more than its own value supplies the
 	// lines itself; that is how a list of checks expands into one line each.
-	if (spec.detail) return spec.detail(value, language).join('\n');
+	if (spec.detail) return spec.detail(value, language, config).join('\n');
 	const index = language === 'zh' ? 1 : 2;
 	const wanted = String(value);
 	const lines = [];
@@ -1131,7 +1139,12 @@ function buildRulesText(config) {
 			// configuration-only (a format, a path) always speak, because their
 			// value is the instruction.
 			if (spec.kind === 'bool' && value !== true) continue;
-			const rule = ruleFor(spec, value, language);
+			// The check level is the master switch for the quality group: with
+			// it off, neither the check list nor the rule about reporting its
+			// findings may speak, or the prompt would ask for a report about
+			// checks it just said not to run.
+			if (config.checkLevel === 'off' && spec.key === 'reportViolationsInReply') continue;
+			const rule = ruleFor(spec, value, language, config);
 			if (rule === '') continue;
 			lines.push('', `## ${spec.title[language]}`, rule);
 		}
