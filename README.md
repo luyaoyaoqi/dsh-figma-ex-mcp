@@ -1,6 +1,6 @@
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-# EX Mini Figma 桥接（DeepSeek Harness 插件）
+# figma-ex-mcp · EX Mini Figma 桥接（DeepSeek Harness 插件）
 
 把本机运行的 **EX Mini** 桌面端接入 **DeepSeek Harness（DSH）**，让智能体通过 MCP 直接读取和修改 EX Mini 里打开的 Figma 设计文件。
 
@@ -90,7 +90,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 
 ## 配置说明
 
-本插件带 47 项配置，分七组：第一组是**项目约定**（这个项目自己的规矩），中间五组是**工作方式开关**
+本插件带 47 项配置，分七组：第一组是**自定义规则**（你自己补充的规则），中间五组是**工作方式开关**
 （决定智能体在 Figma 里怎么画、画完怎么验收），第七组是**连接参数**（决定 MCP 服务行怎么挂载、连 EX Mini 的哪个端点）。
 
 两者都在插件的 `Config` 里，既能在插件详情页的「设置」标签改，也能在 profile 补丁里钉死：
@@ -117,10 +117,10 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 
 1. **能力与硬规则**（插件负责，不可配置）——颜色取值范围、字体加载、异步查节点、写入不可撤销、切分读取；
 2. **通用指引**（可配置，默认中性）——讲「怎么做事」，不含任何人的口味；
-3. **项目约定**（你自己写）——讲「这个项目是什么样」。
+3. **自定义规则**（你自己写）——讲「你自己的要求」。
 
 第 2 层的默认值是**中性的**：不写死某个字体、某个库、某套命名。装上这个插件的人拿到的是通用方法，
-自己的项目习惯写在「项目约定」里。
+自己的习惯写在「自定义规则」里。
 
 设计规范本身（字号、圆角、间距的取值范围）**不由本插件管**——那是设计系统的职责。
 插件只管「怎么画」：复用、绑定、按样式、切分、出图、点名。
@@ -128,7 +128,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 
 #### 在哪里改
 
-**图形界面（推荐）**：侧栏 → 插件 → 「EX Mini Figma 桥接」→ 详情页的「**设置**」标签（与「概述」并排）→ 「**Figma 绘制规则**」区。
+**图形界面（推荐）**：侧栏 → 插件 → 「figma-ex-mcp」→ 详情页的「**设置**」标签（与「概述」并排）→ 「**Figma 绘制规则**」区。
 
 设置界面挂在插件自己的详情页上，和 DSH 自带插件（如「上下文」）的设置位置一致：
 设置只出现在这个插件的页面里，不会混进全局设置页，也不会出现在别的插件的页面上。
@@ -141,7 +141,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | 分段按钮 | 枚举：文字样式策略、自动布局策略、规则文本语言、校验强度、导出格式、导出范围、工具加载方式 |
 | 胶囊多选 | 参与校验的项目（固定 9 项）、主题模式 |
 | 标签输入 | 受保护的图层名（可自由增删） |
-| 多行条目 | 自定义项目约定（一条一行，可自由增删） |
+| 多行条目 | 规则清单（一条一行，可自由增删） |
 | 数字框 | 导出倍率、超时与重连各项（每项自己的取值范围） |
 | 文本框 | 字体名、库名、变量命名约定、命名模板、语料提示、落盘目录、MCP 端口 |
 >
@@ -152,15 +152,15 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 >
 > 界面里的改动会由 DSH 写进 profile 的 `cordis.patch.yml`（`- id: figma-ex-mcp` 条目）；不想留覆盖时把该条目删掉即可回到 bundle 默认值。
 
-#### 项目约定
+#### 自定义规则
 
-这一组写的是**你这个项目自己的规矩**，写在提示词最前面，**优先级高于后面的通用规则**。
-通用规则管「怎么做事」，这里管「这个项目是什么样」——引用的库、变量命名法、图标尺寸、
-业务的特殊约定，都可以写成一条。
+这一组写的是**你自己补充的规则**，写在提示词最前面，**优先级高于后面的通用规则**。
+通用规则管「怎么做事」，这里管「你自己的要求」——引用的库、变量命名法、图标尺寸、
+业务的特殊规则，都可以写成一条。
 
 | 配置项 | 类型 | 默认 | 推荐 | 作用 |
 | --- | --- | --- | --- | --- |
-| `customInstructions` | 多行条目 | `[]` | `[]` | 这个项目自己的约定，一条一行；留空 = 不限定 |
+| `customInstructions` | 多行条目 | `[]` | `[]` | 你自己补充的规则，一条一行；留空 = 不限定 |
 
 #### 设计系统约束
 
@@ -172,7 +172,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | `textStyleStrategy` | `library` \| `size` | `library` | `library` | `library` 先读这个文件里**实际存在**的样式，再按文案角色挑；**找不到匹配样式时不卡住，退回按字号档选**。`size` 只按字号档 |
 | `chineseFont` | 字符串 | `""` | `""` | 中文用哪个字体家族；**留空 = 沿用文件里已有的**，不引入新的中文字体 |
 | `latinFont` | 字符串 | `""` | `""` | 数字、西文与代码用哪个字体；留空 = 沿用文件里已有的 |
-| `libraryHint` | 字符串 | `""` | `""` | 这个项目引用哪个 UI 设计库；留空 = 不限定 |
+| `libraryHint` | 字符串 | `""` | `""` | 引用的 UI 设计库；留空 = 不限定 |
 | `themeModes` | 列表 | `[]` | `[]` | 变量集合里的主题模式名（`Light` / `Dark` 等）；留空 = 不限定。切主题时**只改变量取值**，不改组件结构 |
 | `variableNamingHint` | 字符串 | `""` | `""` | 变量怎么命名（如 `brand/500`）；留空 = 沿用文件里既有的 |
 | `iconSize` | 数字 | `0` | `0` | 图标主组件的画布边长（如 `24`）；`0` = 不限制。不靠缩放实例凑尺寸 |
@@ -184,7 +184,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | `preferCloneOverCreate` | bool | **开** | 开 | 新建图层前复制同类型参照节点再改文案（自动带上变量绑定与字重）；**新画的圆角/间距/字号跟同类节点保持同一量级** |
 | `chunkLargeReads` | bool | **开** | 开 | 大文件读取按「页 → 画板 → 节点块」切分分布执行 |
 | `fillRealContent` | bool | 关 | 关 | 文案用真实语料而非 Lorem ipsum，长度分布覆盖空态与超长 |
-| `contentDomainHint` | 字符串 | `""` | `""` | 这个项目写什么内容（如「问诊、处方、科室」）；留空 = 不限定 |
+| `contentDomainHint` | 字符串 | `""` | `""` | 业务内容范围（如「问诊、处方、科室」）；留空 = 不限定 |
 | `autoLayout` | `auto` \| `prefer` \| `required` | `prefer` | `prefer` | 新建容器要不要用 Auto Layout。`auto` 跟随文件里同类节点的做法；`prefer` 优先用（海报、插画、像素级还原除外）；`required` **新建**容器一律用，**既有容器不改造** |
 | `warnIrreversibleWrite` | bool | **开** | 开 | 画布写入不进 Figma 的撤销栈；改重要画板前先 clone 一份备份 |
 
@@ -260,7 +260,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 > 改成**留空**（= 沿用文件里已有的）。装上这个插件的人拿到的是中性默认，不是某一个人的字体偏好。
 > 字体名仍然可以填——填了就生效。
 
-> **这一版换过配置项名**。为了不把某一个项目的规范焊死在代码里，原来的
+> **这一版换过配置项名**。为了不把某一套规范焊死在代码里，原来的
 > `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing`（三个白名单）、
 > `preferSourceHanSans` / `latinFontForNumbers`（两个字体开关）、
 > `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` 已被新的可配值项取代。
@@ -301,8 +301,8 @@ Windows：`%APPDATA%\EX Mini\ex-mcp-settings.json`）。
 - id: figma-ex-mcp
   name: dsh-figma-ex-mcp
   config:
-    # 项目约定
-    customInstructions: []             # 一条一行；这个项目自己的规矩
+    # 自定义规则
+    customInstructions: []             # 一条一行；你自己补充的规则
     # 设计系统约束
     reuseComponents: true
     bindColorVariables: true
@@ -464,7 +464,7 @@ git push --follow-tags
 
 # English
 
-## EX Mini Figma bridge for DeepSeek Harness
+## figma-ex-mcp · EX Mini Figma bridge for DeepSeek Harness
 
 Connects the **EX Mini** desktop app to **DeepSeek Harness (DSH)** so the agent can read and modify the Figma design file open in EX Mini over MCP.
 
@@ -491,7 +491,7 @@ EX Mini is a separate third-party desktop app; this plugin neither bundles nor m
 
 ### Configuration
 
-Seven groups of settings: the first holds **your project's own conventions**, the middle five are **working-rule switches** (how the agent draws and how the result is checked), the seventh holds the **connection parameters** (how the MCP server row is mounted).
+Seven groups of settings: the first holds **the rules you add yourself**, the middle five are **working-rule switches** (how the agent draws and how the result is checked), the seventh holds the **connection parameters** (how the MCP server row is mounted).
 
 #### Working-rule switches
 
@@ -503,15 +503,15 @@ The settings sit in three layers:
 
 1. **Capabilities and hard rules** (the plugin's own business, not configurable) — the colour value range, font loading, async node lookups, irreversible writes, chunked reads;
 2. **General guidance** (configurable, neutral by default) — *how* to work, carrying nobody's taste;
-3. **Project conventions** (you write them) — *what this project looks like*.
+3. **Custom rules** (you write them) — *what you want*.
 
-Layer 2 defaults to **neutral**: no hard-coded font, library or naming scheme. Whoever installs this plugin gets the general method; their own project habits go into "Project conventions".
+Layer 2 defaults to **neutral**: no hard-coded font, library or naming scheme. Whoever installs this plugin gets the general method; their own preferences go into "Custom rules".
 
 The design spec itself — which font sizes, radii and spacings are allowed — is **not this plugin's business**; that belongs to the design system. What the plugin governs is *how to draw*: reuse, bind, style, chunk, export, name. Keeping new work on the same measure as its neighbours is what `preferCloneOverCreate` is for.
 
 #### Where to change them
 
-**Graphical settings (recommended)**: Sidebar → Plugins → "EX Mini Figma bridge" → the **Settings** tab on the detail page (next to **Overview**) → the **Figma drawing rules** section.
+**Graphical settings (recommended)**: Sidebar → Plugins → "figma-ex-mcp" → the **Settings** tab on the detail page (next to **Overview**) → the **Figma drawing rules** section.
 
 The settings live on the plugin's own detail page, exactly where DSH's built-in plugins put theirs:
 they show up on this plugin's page only, never mixed into the global settings page and never on another plugin's page.
@@ -524,7 +524,7 @@ The groups, the control each item renders as and its option labels are published
 | Segmented buttons | enums: text style strategy, auto layout policy, rule language, check level, export format, export scope, tool loading |
 | Chip multi-select | check items (a fixed set of nine), theme modes |
 | Tag input | protected layer names (free-form, add and remove) |
-| Multi-line entries | the custom project conventions (one per line, add and remove) |
+| Multi-line entries | the rule list (one per line, add and remove) |
 | Number field | export scale, the timeouts and the reconnect values (each with its own range) |
 | Text field | font names, library name, variable naming convention, name patterns, domain hints, output directory, MCP port |
 
@@ -534,16 +534,16 @@ The groups, the control each item renders as and its option labels are published
 >
 > Edits made in the UI are written by DSH into the profile's `cordis.patch.yml` (under `- id: figma-ex-mcp`); remove that entry to fall back to the bundle defaults.
 
-##### Project conventions
+##### Custom rules
 
-This group holds **your own project's rules**. It comes first in the system prompt and
+This group holds **the rules you add yourself**. It comes first in the system prompt and
 **outranks the general rules below**: the general rules say how to work, this says what
-this project looks like — the library it uses, how its variables are named, its icon size,
+what you want — the library you use, how you name variables, the icon size,
 the conventions of its own business.
 
 | Key | Type | Default | Recommended | Effect |
 | --- | --- | --- | --- | --- |
-| `customInstructions` | multi-line entries | `[]` | `[]` | This project's own rules, one per line; empty means no constraint |
+| `customInstructions` | multi-line entries | `[]` | `[]` | The rules you add, one per line; empty means no constraint |
 
 ##### Design system constraints
 
@@ -555,7 +555,7 @@ the conventions of its own business.
 | `textStyleStrategy` | `library` \| `size` | `library` | `library` | `library` reads the styles the file actually has, then picks by role; **with no matching style the agent falls back to size steps instead of stopping**. `size` uses size steps only |
 | `chineseFont` | string | `""` | `""` | Which family Chinese text uses; **empty keeps whatever the file has** and adds no new Chinese family |
 | `latinFont` | string | `""` | `""` | Which font numbers, English and code use; empty keeps whatever the file has |
-| `libraryHint` | string | `""` | `""` | Which UI library this project uses; empty means no constraint |
+| `libraryHint` | string | `""` | `""` | The UI library you use; empty means no constraint |
 | `themeModes` | list | `[]` | `[]` | The theme modes of the variable collection (`Light` / `Dark` …); empty means no constraint. Switching a theme changes **variable values only**, never the component structure |
 | `variableNamingHint` | string | `""` | `""` | How variables are named (e.g. `brand/500`); empty follows the file |
 | `iconSize` | number | `0` | `0` | The canvas side of an icon main component (e.g. `24`); `0` means no constraint. Instances are not scaled to fit |
@@ -567,7 +567,7 @@ the conventions of its own business.
 | `preferCloneOverCreate` | bool | **on** | on | Clone a similar layer and change its text instead of building from scratch (the clone keeps its variable bindings) |
 | `chunkLargeReads` | bool | **on** | on | Split large reads by page → frame → node blocks instead of one full-file scan |
 | `fillRealContent` | bool | off | off | Use realistic content instead of Lorem ipsum, with a spread of lengths |
-| `contentDomainHint` | string | `""` | `""` | What this project is about; empty means no constraint |
+| `contentDomainHint` | string | `""` | `""` | The business domain; empty means no constraint |
 | `autoLayout` | `auto` \| `prefer` \| `required` | `prefer` | `prefer` | Whether new containers use Auto Layout. `auto` follows the file's neighbours; `prefer` favours it (posters, illustrations and pixel-accurate reproductions excepted); `required` uses it for every **new** container and **leaves existing ones alone** |
 | `warnIrreversibleWrite` | bool | **on** | on | Canvas writes do not enter Figma's undo stack; clone a backup before touching an important board |
 
@@ -633,7 +633,7 @@ So after pressing the button the counter reads **12 / 17**, and a fresh install 
 
 > **The defaults in this version are aimed at everyone else.** `chineseFont` and `latinFont` no longer default to a hard-coded `Source Han Sans SC` / `Inter`; they default to **empty**, which means *keep whatever the file already uses*. Whoever installs the plugin gets a neutral default rather than one person's font taste. Both still accept a value — fill one in and it takes effect.
 >
-> **This version renamed some keys.** To stop one project's spec from being hard-coded in the source, `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing` (the three whitelists), `preferSourceHanSans` / `latinFontForNumbers` (the two font switches) and `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` have been replaced by the configurable items above. **Old keys do not fail — they simply stop having an effect**, because the schema keeps unknown keys and the plugin only reads the ones it knows. Leaving the old entry in the profile is harmless; delete `- id: figma-ex-mcp` to clear it.
+> **This version renamed some keys.** To stop a particular spec from being hard-coded in the source, `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing` (the three whitelists), `preferSourceHanSans` / `latinFontForNumbers` (the two font switches) and `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` have been replaced by the configurable items above. **Old keys do not fail — they simply stop having an effect**, because the schema keeps unknown keys and the plugin only reads the ones it knows. Leaving the old entry in the profile is harmless; delete `- id: figma-ex-mcp` to clear it.
 
 > `chunkLargeReads` is on by default because it was measured: EX Mini's plugin runs on Figma's single-threaded editor, and one full-file scan blocks the whole queue — later requests (read-only ones too) then time out after 25s+ and return HTTP 400. The same query, split into blocks, finished in 0.2s.
 
@@ -660,8 +660,8 @@ To pin the full configuration yourself, override the row in your profile patch l
 - id: figma-ex-mcp
   name: dsh-figma-ex-mcp
   config:
-    # Project conventions
-    customInstructions: []             # one per line; this project's own rules
+    # Custom rules
+    customInstructions: []             # one per line; the rules you add
     # Design system constraints
     reuseComponents: true
     bindColorVariables: true
@@ -669,7 +669,7 @@ To pin the full configuration yourself, override the row in your profile patch l
     textStyleStrategy: library        # library | size
     chineseFont: ""                  # empty = keep whatever the file has
     latinFont: ""                    # empty = keep whatever the file has
-    libraryHint: ""                  # the UI library this project uses
+    libraryHint: ""                  # the UI library you use
     themeModes: []                   # the theme modes of the collection
     variableNamingHint: ""           # how variables are named
     iconSize: 0                      # icon main component side; 0 = no limit

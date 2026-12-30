@@ -64,10 +64,10 @@ const FALLBACK_MCP_URL = 'http://127.0.0.1:3846/mcp';
 const GROUPS = [
 	{
 		id: 'project',
-		title: { zh: '项目约定', en: 'Project conventions' },
+		title: { zh: '自定义规则', en: 'Custom rules' },
 		hint: {
-			zh: '这一组写的是你这个项目自己的规矩，优先于后面的通用规则。通用规则管「怎么做事」，这里管「这个项目是什么样」。',
-			en: 'This group holds the rules of your own project. They outrank the general rules below: the general rules say how to work, this says what this project looks like.',
+			zh: '这一组写的是你自己补充的规则，排在提示词最前面，优先于后面的通用规则。通用规则管「怎么做事」，这里管「你自己的要求」。',
+			en: 'This group holds the rules you add yourself. They come first in the system prompt and outrank the general rules below: the general rules say how to work, yours say what you want.',
 		},
 	},
 	{ id: 'designSystem', title: { zh: '设计系统约束', en: 'Design system constraints' } },
@@ -192,15 +192,15 @@ const SPEC = [
 		group: 'project',
 		kind: 'textList',
 		default: [],
-		title: { zh: '自定义项目约定', en: 'Custom project conventions' },
-		description: { zh: '这个项目自己的规矩，一条一行；写在最前面，优先于通用规则', en: "This project's own rules, one per line; they come first and outrank the general rules" },
+		title: { zh: '规则清单', en: 'Rule list' },
+		description: { zh: '你自己补充的规则，一条一行；写在最前面，优先于通用规则', en: 'The rules you add, one per line; they come first and outrank the general rules' },
 		detail: (value, language) => {
 			const lines = (Array.isArray(value) ? value : []).map((item) => String(item).trim()).filter((item) => item !== '');
 			if (lines.length === 0) return [];
 			return [
 				language === 'zh'
-					? '下面是本项目自己的约定，优先级高于后面的通用规则；两者冲突时以这里为准：'
-					: "These are this project's own conventions. They outrank the general rules below, and win where the two conflict:",
+					? '下面是你自己补充的规则，优先级高于后面的通用规则；两者冲突时以这里为准：'
+					: 'These are the rules you added. They outrank the general rules below, and win where the two conflict:',
 				...lines.map((line) => `- ${line}`),
 			];
 		},
@@ -228,7 +228,7 @@ const SPEC = [
 		description: { zh: '颜色绑变量或样式，不写裸 HEX', en: 'Bind colors to variables or styles, never raw HEX' },
 		rules: [
 			['true', '颜色优先绑定已有的颜色变量或样式（读 `figma_get_styles_and_variables`），不要写裸 HEX。', 'Bind colors to the existing variables or styles (read `figma_get_styles_and_variables`) instead of writing raw HEX.'],
-			['true', '确实没有对应变量时，**新建一个语义变量**（名字按项目的变量命名约定）再绑上去——新建变量比写裸值更安全，也才能被复用和换肤。', 'When no variable exists for a colour, **create a semantic variable** (named by the project\'s variable naming convention) and bind that — a new variable beats a raw value, and it can be reused and re-themed.'],
+			['true', '确实没有对应变量时，**新建一个语义变量**（名字按你设定的变量命名约定）再绑上去——新建变量比写裸值更安全，也才能被复用和换肤。', 'When no variable exists for a colour, **create a semantic variable** (named by the variable naming convention you set) and bind that — a new variable beats a raw value, and it can be reused and re-themed.'],
 			['true', '只有当这个值确实是临时值、不会复用、也不参与换肤时才写裸 HEX，并说明这是临时值。', 'Write a raw HEX only when the value really is throwaway — not reused, not part of a theme — and say that it is temporary.'],
 			['true', '复用远程库变量时保留 `boundVariables.color` 别名；用 `figma.variables.setBoundVariableForPaint` 绑定。', 'When reusing a library variable keep the `boundVariables.color` alias; bind with `figma.variables.setBoundVariableForPaint`.'],
 			['true', '写 `fills` / `strokes` 时：`"#RRGGBB"` / `"#RRGGBBAA"` 简写最省事；必须传标准 `Paint[]` 时，里面的 `color` 是 `{r, g, b}` **0 到 1** 的小数，透明度另放在外层 `opacity`——写成 0-255 会得到全黑或全白。', 'When writing `fills` / `strokes`: the `"#RRGGBB"` / `"#RRGGBBAA"` shorthand is simplest; with a standard `Paint[]` the `color` is `{r, g, b}` in **0 to 1**, with transparency in the outer `opacity` — 0-255 gives you black or white.'],
@@ -295,9 +295,9 @@ const SPEC = [
 		default: '',
 		width: 220,
 		title: { zh: '引用的 UI 设计库', en: 'Referenced UI library' },
-		description: { zh: '这个项目引用哪个团队库（留空 = 不限定）', en: 'Which team library this project uses (empty = no constraint)' },
+		description: { zh: '引用的 UI 设计库（留空 = 不限定）', en: 'The UI library you use (empty = no constraint)' },
 		rules: [
-			['__set__', '本项目引用的 UI 设计库：{value}。库里的组件、变量与样式优先于文件里自建的；库里没有的，再按业务需要新建。', 'The UI library this project uses: {value}. The library\'s components, variables and styles come first; only what the library does not cover is drawn new, for the business at hand.'],
+			['__set__', '引用的 UI 设计库：{value}。库里的组件、变量与样式优先于文件里自建的；库里没有的，再按业务需要新建。', 'The UI library you use: {value}. The library\'s components, variables and styles come first; only what the library does not cover is drawn new, for the business at hand.'],
 		],
 	},
 	{
@@ -360,7 +360,7 @@ const SPEC = [
 		rules: [
 			['true', '新建图层前先找一个同类型参照图层，clone 其样式再改文案 —— 这样天然带变量绑定与字重。', 'Before creating a layer, find a similar one and clone its styling, then change the text — the clone keeps its variable bindings and weights.'],
 			['true', '优先复制现成节点而不是手写等价样式：读源节点的 `fills`/`effects`/`strokes` 再赋给目标节点，会一并带上变量绑定。', 'Prefer copying an existing node over hand-writing an equivalent: read the source `fills`/`effects`/`strokes` and assign them to the target, which carries the variable bindings along.'],
-			['true', '文件里已有的圆角、间距、字号就是本项目的刻度：新画的东西跟同类节点保持同一量级，不要自创一档。', 'The radii, spacings and sizes already in the file are this project\'s scale: keep new work on the same measure as its neighbours instead of inventing a step.'],
+			['true', '文件里已有的圆角、间距、字号就是这份文件的刻度：新画的东西跟同类节点保持同一量级，不要自创一档。', 'The radii, spacings and sizes already in the file are that file\'s scale: keep new work on the same measure as its neighbours instead of inventing a step.'],
 			['true', '不要新建一个重复的画板来改内容——改动在既有画板上原地做。', 'Do not create a duplicate frame to change content in — edit the existing frame in place.'],
 		],
 	},
@@ -398,9 +398,9 @@ const SPEC = [
 		default: '',
 		width: 280,
 		title: { zh: '业务语料提示', en: 'Domain vocabulary hint' },
-		description: { zh: '这个项目写什么内容（留空 = 不限定）', en: 'What this project is about (empty = no constraint)' },
+		description: { zh: '业务内容范围（留空 = 不限定）', en: 'The business domain (empty = no constraint)' },
 		rules: [
-			['__set__', '本项目的业务语境：{value}。画板文案按这个语境取真实名词。', 'The domain of this project: {value}. Take the board copy from real names in that domain.'],
+			['__set__', '业务语境：{value}。画板文案按这个语境取真实名词。', 'The business domain: {value}. Take the board copy from real names in that domain.'],
 		],
 	},
 	{
@@ -607,7 +607,7 @@ const SPEC = [
 		description: { zh: '允许新建主组件（库里没有的业务组件是正常产出）', en: 'May create main components (a business component the library lacks is normal work)' },
 		rules: [
 			['true', '可以新建主组件：先确认引用的库里确实没有能覆盖这个结构的组件，再用**这个文件里既有组件集的变体命名规范**命名，并在回报里说明为何要新建。', 'You may create main components: first confirm that the library really has nothing covering this structure, then name it by **the variant naming scheme the existing component set in this file already uses**, and say in the report why a new one was needed.'],
-			['true', '只服务这条业务线的组件（库里没有、别的项目也用不上）是正常产出，不是例外。', 'A component that serves only this business line — absent from the library and useful nowhere else — is normal work, not an exception.'],
+			['true', '只服务这条业务线的组件（库里没有、别处也用不上）是正常产出，不是例外。', 'A component that serves only this business line — absent from the library and useful nowhere else — is normal work, not an exception.'],
 			['true', '但不要为了图省事就复制一份既有组件出来：复制出来的东西要能说出它和原组件的区别。', 'But do not copy an existing component out of convenience: a copied component has to be able to state how it differs from the original.'],
 			['false', '默认不新建主组件，只实例化既有组件。', 'Do not create main components by default; instance the existing ones.'],
 			['false', '例外：既有组件确实覆盖不到这个结构时，可以新建，但必须沿用既有组件集的变体命名规范，并在回报里写清「为什么新建、为什么不能实例化」——不要为了图省事就复制一份组件出来。', 'Exception: when the existing components genuinely cannot cover this structure you may create one, but it must follow the existing variant naming scheme, and the report must say why you created it and why instancing would not work — do not copy a component out of convenience.'],

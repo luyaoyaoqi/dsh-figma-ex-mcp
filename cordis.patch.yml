@@ -44,8 +44,8 @@
     - id: figma-ex-mcp
       name: dsh-figma-ex-mcp
       config:
-        # ── Project conventions ─────────────────────────────────────────────
-        # This project's own rules, one per line. They come first in the
+        # ── Custom rules ─────────────────────────────────────────────────────
+        # The rules you add yourself, one per line. They come first in the
         # system prompt and outrank the general rules below.
         customInstructions: []
         # ── Design system constraints ──────────────────────────────────────
