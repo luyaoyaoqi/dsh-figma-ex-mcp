@@ -26,9 +26,9 @@ The plugin carries no Figma logic of its own. It does two things: mount EX Mini'
 | `figma_create_nodes` | Build a node tree: frames, Auto Layout, text, SVG |
 | `figma_modify_nodes` | Change properties: position, size, fills, radius, text, font |
 | `figma_delete_nodes` | Delete nodes |
-| `figma_arrange_nodes` | Clone, reorder, group, boolean operations |
+| `figma_arrange_nodes` | Clone, reparent, reorder, group, boolean operations |
 | `figma_manage_pages` | Create, rename, switch and delete pages |
-| `figma_set_selection_and_viewport` | Selection and canvas view |
+| `figma_set_selection_and_viewport` | Selection and canvas viewport |
 | `figma_export_image` | Export PNG / JPG / SVG / PDF |
 | `figma_eval` | Run Figma Plugin API scripts |
 
@@ -36,36 +36,36 @@ The plugin carries no Figma logic of its own. It does two things: mount EX Mini'
 
 | Tool | What it does |
 | --- | --- |
-| `ex_list_windows` / `ex_list_tabs` | Lists of windows and tabs |
-| `ex_open_tab` | Open a tab |
-| `ex_control_tab` | Activate, close, reload, go back and forward |
-| `ex_control_window` | Window size, level, focus |
+| `ex_list_windows` / `ex_list_tabs` | Window and tab listings |
+| `ex_open_tab` | Open a new tab |
+| `ex_control_tab` | Activate, close, reload, back and forward |
+| `ex_control_window` | Window bounds, focus and presentation |
 | `ex_create_window` | Create a workspace window |
-| `ex_manage_split` | Side-by-side split |
+| `ex_manage_split` | Left/right split view |
 | `ex_manage_tab_groups` | Tab groups |
-| `ex_get_settings` / `ex_update_settings` | EX Mini app settings: theme, interface zoom, enhanced export |
+| `ex_get_settings` / `ex_update_settings` | EX Mini app settings: theme, zoom, export enhancements |
 
 ## Where the drawing rules come from
 
-The plugin ships 47 settings in 7 groups. Each one becomes a sentence or a whole section in the system prompt — not a comment, not documentation.
+The plugin has 37 settings in 7 groups. Switches cover only the general method and safety valves; what a particular design system looks like (fonts, referenced library, theme modes, naming conventions, icon size) goes into **Custom rules** as examples, not as switches.
 
-| Group | Settings | What it covers |
+| Group | Items | What it governs |
 | --- | --- | --- |
-| Custom rules | 1 | Rules you add yourself; they come first and outrank the general rules |
-| Design system constraints | 10 | Reuse components, bind colours to variables, text styles, fonts, theme modes |
-| Input and execution rules | 6 | Copy before creating, chunked reads of large files, Auto Layout, writes cannot be undone |
-| Quality checks | 6 | Rule language, naming templates, strictness and 9 checks: raw HEX, naming, contrast, text overflow, and more |
-| Export and verification | 6 | Export format, scale, range, output folder, and reading the image back |
-| Permissions | 8 | Creating pages, main components and styles; detaching instances; deleting nodes; protected layer names; variant naming |
-| Connection | 10 | Endpoint, timeouts, reconnect, how tools are loaded |
+| Custom rules | 1 | Your own rules, highest priority; the examples show how to write fonts, library, theme modes, naming and other specifics |
+| Design system constraints | 4 | Component reuse, colour variables, text styles, text style strategy |
+| Input and execution rules | 5 | Clone over create, chunked reads, realistic content, Auto Layout, irreversible writes |
+| Quality checks | 4 | Rule language, check level, 9 checks, violations in the final report |
+| Export and verification | 6 | Export and read back, disk output, format, scale, scope, directory |
+| Permissions | 7 | Creating pages, main components, styles, prototype links; detaching, deleting; protected layer names |
+| Connection parameters | 10 | Endpoint, timeouts, reconnection, tool loading |
 
-Change them on the plugin's **Settings** tab. Everything except **Connection** applies immediately; the connection group is resolved once when the plugin loads, so a new port needs a plugin restart.
+All groups but Connection take effect immediately. Connection parameters are resolved once when the plugin loads, so changing the port requires a plugin restart.
 
 ## Before you use it
 
-- EX Mini has to be running with a design file open. A tab on the Figma home page has no file to read.
-- While EX Mini is closed the tools stay listed but calls fail; they reconnect on their own once the app returns.
-- Disabling the plugin removes both the tools and the rules section.
+- EX Mini must be running with a design file open. On the Figma home screen the file cannot be read.
+- While EX Mini is down the tools are still listed but calls fail; the plugin reconnects automatically when it comes back.
+- Disabling this plugin removes both the tools and the rules section.
 - The endpoint can also be overridden with the `EX_MINI_MCP_URL` or `EX_MINI_MCP_PORT` environment variables.
 - Writes to Figma do not go on the undo stack. The rules say so: clone a frame before changing an important one.
 

@@ -193,7 +193,32 @@ const SPEC = [
 		kind: 'textList',
 		default: [],
 		title: { zh: '规则清单', en: 'Rule list' },
-		description: { zh: '你自己补充的规则，一条一行；写在最前面，优先于通用规则', en: 'The rules you add, one per line; they come first and outrank the general rules' },
+		description: {
+			zh: '你自己补充的规则，一条一行；写在最前面，优先于通用规则。字体、库、主题模式、命名约定这类具体取值也写在这里',
+			en: 'Your own rules, one per line; they come first and outrank the general rules. Put font, library, theme mode and naming specifics here too',
+		},
+		example: {
+			zh: [
+				'中文只用 {中文字体}；数字、英文与代码用 {西文字体}；不要再引入新的中文字体家族。',
+				'引用的 UI 设计库：{库名}；库里的组件、变量与样式优先于文件里自建的。',
+				'本文件的主题模式：{Light, Dark}；切换配色风格时只改变量在各模式下的取值，不改组件结构，也不另建一套平行变量。',
+				'变量命名约定：{brand/500, surface/primary}；新建变量按这个约定命名。',
+				'图标做成组件，主组件画布 {24}×{24}；不靠缩放实例凑尺寸，需要别的尺寸就用变体。',
+				'新建主组件的变体属性命名约定：{State=..., Size=...}。',
+				'新画板命名为 {模块}-{序号}-{状态}；新建 Figma 页面命名为 V{版本}-{业务线}-{主题}。',
+				'业务语境：{问诊、处方、科室}；画板文案按这个语境取真实名词。',
+			],
+			en: [
+				'Chinese text uses {Chinese font} only; numbers, English and code use {Latin font}; do not introduce another family.',
+				'The UI library you use: {library name}. Its components, variables and styles take priority over ones drawn in this file.',
+				'The theme modes in this file: {Light, Dark}. Switching a colour style changes variable values per mode only — not the component structure, and never a parallel set of variables.',
+				'Variable naming convention: {brand/500, surface/primary}. Name new variables by it.',
+				'Icons become components on a {24}×{24} canvas. Do not scale instances to fit; use a variant when another size is needed.',
+				'Variant property naming convention for a new main component: {State=..., Size=...}.',
+				'Name a new frame {module}-{index}-{state}; name a new Figma page V{version}-{line}-{topic}.',
+				'The business domain: {domain vocabulary}. Take board copy from real names in that domain.',
+			],
+		},
 		detail: (value, language) => {
 			const lines = (Array.isArray(value) ? value : []).map((item) => String(item).trim()).filter((item) => item !== '');
 			if (lines.length === 0) return [];
@@ -245,6 +270,7 @@ const SPEC = [
 			['true', '字号与字重只来自文字样式或变量，不在画板上试字号。', 'Font size and weight come only from text styles or variables; never try sizes on the canvas.'],
 			['true', '新建文字前先查远程库文字样式；本文件没有时，从同类现有图层复制 `fontName`/`fontSize`，不自造字重。', 'Look up a library text style before creating text; when the file has none, copy `fontName`/`fontSize` from a similar existing layer instead of inventing a weight.'],
 			['true', '用 `figma_eval` 改文字前先 `await figma.loadFontAsync(fontName)`——`create_nodes` / `modify_nodes` 会自动加载字体，eval 不会；字体族可能不存在时先用 `figma_list_fonts` 确认可用。', 'Before changing text through `figma_eval`, `await figma.loadFontAsync(fontName)` first — `create_nodes` / `modify_nodes` load fonts for you, `eval` does not; check `figma_list_fonts` when the family may not exist.'],
+			['true', '中文沿用文件里已有的主中文字体，数字、英文与代码沿用文件里已有的西文字体，不要再引入新的字体家族。', 'Chinese text keeps the main Chinese family the file already uses, and numbers, English and code keep the Latin font it already uses; do not introduce another family.'],
 		],
 	},
 	{
@@ -261,94 +287,6 @@ const SPEC = [
 			['library', '库里没有匹配样式时**退回按字号档选**，不要因为找不到样式而停下或卡住。', 'When the library has no matching style, **fall back to the size step** — never stall or block because a style was not found.'],
 			['size', '文字样式只按字号档选，不追求语义命名。', 'Pick text styles by size step alone; do not chase semantic names.'],
 		],
-	},
-	{
-		key: 'chineseFont',
-		group: 'designSystem',
-		kind: 'string',
-		default: '',
-		width: 180,
-		title: { zh: '中文主字体', en: 'Chinese font' },
-		description: { zh: '中文用哪个字体家族（留空 = 沿用文件里已有的）', en: 'Which family Chinese text uses (empty = keep whatever the file has)' },
-		rules: [
-			['__set__', '中文只用 `{value}`；文件里已有的其他中文字体家族属于历史遗留，不要再增加。', 'Chinese text uses `{value}` only; the other Chinese families already in the file are legacy — do not add more.'],
-			['__default__', '中文沿用文件里已有的主中文字体，不要再引入新的中文字体家族。', 'Chinese text keeps the main Chinese family the file already uses; do not introduce another one.'],
-		],
-	},
-	{
-		key: 'latinFont',
-		group: 'designSystem',
-		kind: 'string',
-		default: '',
-		width: 180,
-		title: { zh: '数字西文字体', en: 'Latin and number font' },
-		description: { zh: '数字、英文与代码用哪个字体（留空 = 沿用文件里已有的）', en: 'Which font numbers, English and code use (empty = keep whatever the file has)' },
-		rules: [
-			['__set__', '数字、英文与代码用 `{value}`。', 'Numbers, English and code use `{value}`.'],
-			['__default__', '数字、英文与代码沿用文件里已有的西文字体。', 'Numbers, English and code keep the Latin font the file already uses.'],
-		],
-	},
-	{
-		key: 'libraryHint',
-		group: 'designSystem',
-		kind: 'string',
-		default: '',
-		width: 220,
-		title: { zh: '引用的 UI 设计库', en: 'Referenced UI library' },
-		description: { zh: '引用的 UI 设计库（留空 = 不限定）', en: 'The UI library you use (empty = no constraint)' },
-		rules: [
-			['__set__', '引用的 UI 设计库：{value}。库里的组件、变量与样式优先于文件里自建的；库里没有的，再按业务需要新建。', 'The UI library you use: {value}. The library\'s components, variables and styles come first; only what the library does not cover is drawn new, for the business at hand.'],
-		],
-	},
-	{
-		key: 'themeModes',
-		group: 'designSystem',
-		kind: 'stringList',
-		default: [],
-		freeform: true,
-		title: { zh: '主题模式', en: 'Theme modes' },
-		description: { zh: '变量集合里的主题模式名（留空 = 不限定）', en: 'The theme modes of the variable collection (empty = no constraint)' },
-		detail: (value, language) => {
-			const modes = (Array.isArray(value) ? value : []).map((item) => String(item).trim()).filter((item) => item !== '');
-			if (modes.length === 0) return [];
-			return [
-				language === 'zh'
-					? `本文件的主题模式：${modes.join('、')}。切换配色风格时**只改变量在各模式下的取值**，不要改组件结构，也不要另建一套平行的颜色变量。`
-					: `The theme modes in this file: ${modes.join(', ')}. Switching a colour style changes **the variable values per mode** — not the component structure, and never a parallel set of colour variables.`,
-			];
-		},
-	},
-	{
-		key: 'variableNamingHint',
-		group: 'designSystem',
-		kind: 'string',
-		default: '',
-		width: 220,
-		title: { zh: '变量命名约定', en: 'Variable naming convention' },
-		description: { zh: '变量怎么命名（如 `brand/500`；留空 = 沿用文件里既有的）', en: 'How variables are named (e.g. `brand/500`; empty = follow the file)' },
-		rules: [
-			['__set__', '变量命名约定：{value}。新建变量时按这个约定命名，不要另起一套。', 'The variable naming convention: {value}. Name new variables by it; do not start a second convention.'],
-		],
-	},
-	{
-		key: 'iconSize',
-		group: 'designSystem',
-		kind: 'number',
-		default: 0,
-		min: 0,
-		max: 512,
-		step: 1,
-		title: { zh: '图标组件尺寸', en: 'Icon component size' },
-		description: { zh: '图标主组件的画布边长（0 = 不限制）', en: 'The canvas side of an icon main component (0 = no constraint)' },
-		detail: (value, language) => {
-			const size = Number(value);
-			if (!Number.isFinite(size) || size <= 0) return [];
-			return [
-				language === 'zh'
-					? `图标做成组件，主组件画布 ${size}×${size}。不要靠缩放实例来凑尺寸——缩放会让图标和内部文字变形；需要别的尺寸就用变体。`
-					: `Icons become components on a ${size}×${size} canvas. Do not scale instances to fit — scaling distorts the icon and any text inside; use a variant when another size is needed.`,
-			];
-		},
 	},
 	{
 		key: 'preferCloneOverCreate',
@@ -389,18 +327,6 @@ const SPEC = [
 		rules: [
 			['true', '画板上的文案要是「像真的」：用该产品领域里的真实名词（产品名、人名、科目名等），长度要有分布（超长、空态、三行、一行都有）。', 'The copy on a board must look real: real names from the product\'s own domain (product names, people, subjects), with a spread of lengths (very long, empty state, three lines, one line).'],
 			['true', '不要用 Lorem ipsum —— 它既不暴露排版问题，也不体现业务语境。', 'Never Lorem ipsum — it hides layout problems and carries no business context.'],
-		],
-	},
-	{
-		key: 'contentDomainHint',
-		group: 'execution',
-		kind: 'string',
-		default: '',
-		width: 280,
-		title: { zh: '业务语料提示', en: 'Domain vocabulary hint' },
-		description: { zh: '业务内容范围（留空 = 不限定）', en: 'The business domain (empty = no constraint)' },
-		rules: [
-			['__set__', '业务语境：{value}。画板文案按这个语境取真实名词。', 'The business domain: {value}. Take the board copy from real names in that domain.'],
 		],
 	},
 	{
@@ -463,30 +389,6 @@ const SPEC = [
 		description: { zh: '要交给用户的图都落盘到工作区', en: 'Write the images you hand to the user to the workspace' },
 		rules: [
 			['true', '凡是要交给用户的图，`figma_export_image` 都带 `savePath` 落盘到工作区，并把真实路径回报给用户。验收用的临时导出不受这条约束。', 'Every image you hand to the user goes through `figma_export_image` with `savePath` so the file lands in the workspace, and the real path is reported. The throwaway exports you verify with are not covered by this.'],
-		],
-	},
-	{
-		key: 'frameNamePattern',
-		group: 'quality',
-		kind: 'string',
-		default: '',
-		width: 280,
-		title: { zh: '画板命名模板', en: 'Frame name pattern' },
-		description: { zh: '新画板叫什么（留空 = 不强制）', en: 'What a new frame is called (empty = not enforced)' },
-		rules: [
-			['__set__', '新画的板命名为 `{value}`，占位符照这个结构替换成实际内容。', 'Name a new frame `{value}`, replacing the placeholders with the real content.'],
-		],
-	},
-	{
-		key: 'pageNamePattern',
-		group: 'quality',
-		kind: 'string',
-		default: '',
-		width: 280,
-		title: { zh: '页面命名模板', en: 'Page name pattern' },
-		description: { zh: '新建 Figma 页面叫什么（留空 = 不强制）', en: 'What a new Figma page is called (empty = not enforced)' },
-		rules: [
-			['__set__', '新建的 Figma 页面命名为 `{value}`，占位符照这个结构替换成实际内容。', 'Name a new Figma page `{value}`, replacing the placeholders with the real content.'],
 		],
 	},
 	{
@@ -637,18 +539,6 @@ const SPEC = [
 			['true', '可以设置原型交互：用 `setReactionsAsync` 给节点加连接，写清触发方式（点击 / 悬停 / 按键）和目标节点。', 'You may set up prototype interactions: add reactions with `setReactionsAsync`, stating the trigger (click / hover / key) and the target node.'],
 			['true', '只做原型连接；**动画做不了**——`transitions` / `setTransitionsAsync` 在这套接口里不存在，需要动效的交给人工在 Figma 里做。', 'Prototype links only — **animation is not available**: `transitions` / `setTransitionsAsync` do not exist in this interface, so motion is left to a person in Figma.'],
 			['false', '不要设置原型交互连接；原型交互由人工在 Figma 里做。做不了的事不要假装做了。', 'Do not set prototype reactions; they are left to a person in Figma. Never pretend to have done something you cannot do.'],
-		],
-	},
-	{
-		key: 'variantNamingHint',
-		group: 'permissions',
-		kind: 'string',
-		default: '',
-		width: 280,
-		title: { zh: '组件变体命名约定', en: 'Variant naming convention' },
-		description: { zh: '新建主组件时变体属性怎么命名（留空 = 沿用文件里既有的）', en: 'How variant properties are named on a new main component (empty = follow the file)' },
-		rules: [
-			['__set__', '新建主组件的变体属性命名约定：{value}。', 'The variant property naming convention for a new main component: {value}.'],
 		],
 	},
 	{
@@ -902,6 +792,14 @@ const LAYOUT_JSON = JSON.stringify(
 /** The label of every switch, in both languages, serialised for the form. */
 const TITLES_JSON = JSON.stringify(Object.fromEntries(SPEC.map((spec) => [spec.key, spec.title])));
 
+/** The grey note under every switch, in both languages, serialised for the form. */
+const NOTES_JSON = JSON.stringify(Object.fromEntries(SPEC.map((spec) => [spec.key, spec.description])));
+
+/** Example lines for free-form rule fields, in both languages. */
+const EXAMPLES_JSON = JSON.stringify(
+	Object.fromEntries(SPEC.filter((spec) => spec.example !== undefined).map((spec) => [spec.key, spec.example])),
+);
+
 /** The values the "restore" action puts back, serialised for the form. */
 const RECOMMENDED_JSON = JSON.stringify(recommendedValues());
 
@@ -994,6 +892,10 @@ export const Config = z.object({
 	__layout: z.string().default(LAYOUT_JSON).hidden().volatile(),
 	/** The label of every switch, in both languages (a JSON string). */
 	__titles: z.string().default(TITLES_JSON).hidden().volatile(),
+	/** The grey note under every switch, in both languages (a JSON string). */
+	__notes: z.string().default(NOTES_JSON).hidden().volatile(),
+	/** Example lines for free-form rule fields, in both languages (a JSON string). */
+	__examples: z.string().default(EXAMPLES_JSON).hidden().volatile(),
 	/** Which control each switch renders as, with its choices (a JSON string). */
 	__fields: z.string().default(FIELDS_JSON).hidden().volatile(),
 	/** The values the "restore" action puts back (a JSON string). */
@@ -1071,6 +973,8 @@ function resolveConfig(raw) {
 		...resolved,
 		__layout: LAYOUT_JSON,
 		__titles: TITLES_JSON,
+		__notes: NOTES_JSON,
+		__examples: EXAMPLES_JSON,
 		__fields: FIELDS_JSON,
 		__recommended: RECOMMENDED_JSON,
 	};

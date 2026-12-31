@@ -33,7 +33,8 @@
 # effect the next time the plugin is reloaded, not immediately.
 #
 # The values below are the factory defaults. The settings page counts only the
-# 17 boolean switches (12 on by default). Its "Restore recommended
+# 17 boolean switches (12 on by default) — the counts did not change when the
+# ten design-system-value items moved into customInstructions. Its "Restore recommended
 # configuration" button applies the recommended set instead: the six
 # "recommended on" switches are reuseComponents, bindColorVariables,
 # useTextStyles, preferCloneOverCreate, chunkLargeReads and verifyAfterDraw,
@@ -47,29 +48,22 @@
         # ── Custom rules ─────────────────────────────────────────────────────
         # The rules you add yourself, one per line. They come first in the
         # system prompt and outrank the general rules below.
+        # Design-system specifics (fonts, UI library, theme modes, variable and
+        # frame naming, icon size, domain vocabulary) go here as examples.
         customInstructions: []
         # ── Design system constraints ──────────────────────────────────────
         reuseComponents: true
         bindColorVariables: true
         useTextStyles: true
         textStyleStrategy: library        # library | size
-        chineseFont: ""                  # empty = keep whatever the file has
-        latinFont: ""                    # empty = keep whatever the file has
-        libraryHint: ""                  # which team library this project uses
-        themeModes: []                   # the theme modes of the collection
-        variableNamingHint: ""           # how variables are named
-        iconSize: 0                      # icon main component side; 0 = no limit
         # ── Input and execution rules ──────────────────────────────────────
         preferCloneOverCreate: true
         chunkLargeReads: true
         fillRealContent: false
-        contentDomainHint: ""             # empty = no constraint
         autoLayout: prefer               # auto | prefer | required
         warnIrreversibleWrite: true
         # ── Quality checks ─────────────────────────────────────────────────
         ruleLanguage: zh                  # zh | en
-        frameNamePattern: ""              # empty = not enforced
-        pageNamePattern: ""               # empty = not enforced
         checkLevel: warn                  # off | warn | strict
         checkItems: [rawHex, naming, variableNaming, detachedInstance, contrast, textOverflow, duplicateName, imageNaming, componentProps]
         reportViolationsInReply: true
@@ -85,7 +79,6 @@
         allowCreateComponents: true
         allowCreateStyles: true
         allowPrototypeLinks: false
-        variantNamingHint: ""             # empty = follow the file
         allowDetachInstance: false
         allowDeleteNodes: false
         protectedLayerNames: []           # layer names that are out of scope

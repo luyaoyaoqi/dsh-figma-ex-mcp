@@ -119,6 +119,8 @@ window.__ModuleLoader__.load({
 
 			const groups = readPublished(values.__layout, FALLBACK_GROUPS.map((group) => ({ ...group, keys: [] })));
 			const titles = readPublished(values.__titles, {});
+			const notes = readPublished(values.__notes, {});
+			const examples = readPublished(values.__examples, {});
 			const fields = readPublished(values.__fields, {});
 			const recommended = readPublished(values.__recommended, undefined);
 
@@ -130,7 +132,7 @@ window.__ModuleLoader__.load({
 			 * @param {string} key - the setting's name.
 			 * @returns the note text, or an empty string.
 			 */
-			const note = (key) => t(`note.${key}`);
+			const note = (key) => notes[key]?.[language] ?? t(`note.${key}`);
 			const title = (key) => titles[key]?.[language] ?? key;
 			const optionTitle = (key, value) => fields[key]?.optionTitles?.[value]?.[language] ?? value;
 
@@ -442,6 +444,21 @@ window.__ModuleLoader__.load({
 							},
 							'＋ 添加一条',
 						),
+						(() => {
+							const lines = Array.isArray(examples[key]?.[language]) ? examples[key][language] : [];
+							if (lines.length === 0) return null;
+							const heading = language === 'zh' ? '示例（把 {…} 换成你自己的取值，粘进上面的规则）' : 'Examples (replace {…} with your own values and paste above)';
+							return h(
+								'details',
+								{ style: { fontSize: '12px', lineHeight: '18px', opacity: '0.85' } },
+								h('summary', { style: { cursor: 'pointer' } }, heading),
+								h(
+									'ul',
+									{ style: { margin: '6px 0 0', paddingLeft: '20px', display: 'grid', gap: '4px' } },
+									...lines.map((line) => h('li', { key: line }, line)),
+								),
+							);
+						})(),
 					);
 					return h(
 						'div',
@@ -823,31 +840,22 @@ window.__ModuleLoader__.load({
 						ctx.locale.register(LOCALE, {
 							zh: {
 							nav: 'Figma 绘制规则',
-							hint: '这些设置决定智能体在 Figma 里绘制时遵守哪些规则，改动即时生效。',
+							hint: '通用绘制方法与安全阀。具体的字体、库、命名等设计系统取值写在「规则清单」里，不占开关。改动即时生效。',
 							count: '规则开关已启用 {count} / {total} 项',
 							restore: '恢复推荐配置',
-							'note.customInstructions': '你自己补充的规则，一条一行；写在最前面，优先于通用规则',
-							'note.libraryHint': '引用的 UI 设计库；留空则不限定',
-							'note.themeModes': '变量集合里的主题模式名；留空则不限定',
-							'note.variableNamingHint': '变量怎么命名；留空则沿用文件里既有的',
-							'note.iconSize': '图标主组件的画布边长；0 表示不限制',
+							'note.customInstructions': '你自己补充的规则，一条一行；写在最前面，优先于通用规则。字体、库、主题模式、命名约定这类具体取值也写在这里',
 							'note.reuseComponents': '先找同类组件再实例化；状态走变体、文案走组件属性',
 								'note.bindColorVariables': '颜色绑变量或样式，不写裸 HEX',
 							'note.useTextStyles': '字号字重只来自文字样式或变量',
 							'note.textStyleStrategy': '按语义选远程库样式，或只按字号档',
-							'note.chineseFont': '中文用哪个字体家族；留空则沿用文件里已有的',
-							'note.latinFont': '数字、英文与代码用哪个字体；留空则沿用文件里已有的',
 							'note.preferCloneOverCreate': 'clone 同类节点再改文案，自动带上变量绑定',
 							'note.chunkLargeReads': '按页→画板→节点块分批，避免堵死队列',
 							'note.fillRealContent': '真实语料替代 Lorem ipsum',
-							'note.contentDomainHint': '业务内容范围；留空则不限定',
 							'note.autoLayout': '新建容器要不要用 Auto Layout；默认优先使用',
 							'note.warnIrreversibleWrite': '画布写入不可撤销，改重要画板前先备份',
 							'note.ruleLanguage': '系统提示里的规则用哪种语言写',
 							'note.verifyAfterDraw': '写完出图验收，再继续改',
 							'note.autoExportImages': '每次导出都落盘到工作区',
-							'note.frameNamePattern': '新画板叫什么；留空则不强制',
-							'note.pageNamePattern': '新建页面叫什么；留空则不强制',
 							'note.checkLevel': '关 / 提示 / 严格（严格也只是点名，不拦截）',
 							'note.checkItems': '参与校验的项目',
 								'note.reportViolationsInReply': '违规写进最终回报，而不是只在过程里提',
@@ -859,7 +867,6 @@ window.__ModuleLoader__.load({
 							'note.allowCreateComponents': '允许新建主组件；库里没有的业务组件是正常产出',
 							'note.allowCreateStyles': '允许新建文字样式与颜色样式',
 							'note.allowPrototypeLinks': '允许给节点加原型连接与触发方式',
-							'note.variantNamingHint': '变体属性怎么命名；留空则沿用文件里既有的',
 							'note.allowDetachInstance': '允许把实例 detach 成普通图层',
 							'note.allowDeleteNodes': '允许删除节点',
 							'note.protectedLayerNames': '这些图层名不在改动范围；留空则不保护任何图层',
@@ -876,31 +883,22 @@ window.__ModuleLoader__.load({
 							},
 							en: {
 								nav: 'Figma drawing rules',
-								hint: 'These settings decide which rules the agent follows while drawing in Figma. Changes take effect immediately.',
+								hint: 'General drawing methods and safety valves. Put design-system specifics (fonts, library, naming) in "Rule list", not in switches. Changes take effect immediately.',
 							count: 'Rule switches on: {count} / {total}',
 							restore: 'Restore recommended configuration',
-							'note.customInstructions': 'The rules you add, one per line; they come first and outrank the general rules',
-							'note.libraryHint': 'The UI library you use; empty means no constraint',
-							'note.themeModes': 'The theme modes of the variable collection; empty means no constraint',
-							'note.variableNamingHint': 'How variables are named; empty follows the file',
-							'note.iconSize': 'The canvas side of an icon main component; 0 means no constraint',
+							'note.customInstructions': 'Your own rules, one per line; they come first and outrank the general rules. Put font, library, theme mode and naming specifics here too',
 							'note.reuseComponents': 'Look for a matching component before drawing; state as variants, copy as component properties',
 								'note.bindColorVariables': 'Bind colors to variables or styles, never raw HEX',
 								'note.useTextStyles': 'Take font size and weight from text styles or variables only',
 							'note.textStyleStrategy': 'Pick a library text style by meaning, or by size step alone',
-							'note.chineseFont': 'Which family Chinese text uses; empty keeps whatever the file has',
-							'note.latinFont': 'Which font numbers, English and code use; empty keeps whatever the file has',
 							'note.preferCloneOverCreate': 'Clone a matching node and change its text; the clone keeps its bindings',
 							'note.chunkLargeReads': 'Split reads by page → frame → node block so the queue never jams',
 							'note.fillRealContent': 'Realistic content instead of Lorem ipsum',
-							'note.contentDomainHint': 'The business domain; empty means no constraint',
 							'note.autoLayout': 'Whether new containers use Auto Layout; prefer by default',
 							'note.warnIrreversibleWrite': 'Canvas writes cannot be undone; back up before touching an important board',
 							'note.ruleLanguage': 'Which language the rules in the system prompt are written in',
 							'note.verifyAfterDraw': 'Export and check the result after each write',
 							'note.autoExportImages': 'Write every exported image to the workspace',
-							'note.frameNamePattern': 'What a new frame is called; empty means not enforced',
-							'note.pageNamePattern': 'What a new page is called; empty means not enforced',
 								'note.checkLevel': 'Off / warn / strict (strict still only names, never blocks)',
 								'note.checkItems': 'Which checks take part',
 								'note.reportViolationsInReply': 'Violations go into the final report, not just a passing mention',
@@ -912,7 +910,6 @@ window.__ModuleLoader__.load({
 							'note.allowCreateComponents': 'May create main components; a business component the library lacks is normal work',
 							'note.allowCreateStyles': 'May create text styles and paint styles',
 							'note.allowPrototypeLinks': 'May add prototype reactions to nodes',
-							'note.variantNamingHint': 'How variant properties are named; empty follows the file',
 							'note.allowDetachInstance': 'May detach an instance into plain layers',
 							'note.allowDeleteNodes': 'May delete nodes',
 							'note.protectedLayerNames': 'Layer names that are out of scope; empty protects nothing',

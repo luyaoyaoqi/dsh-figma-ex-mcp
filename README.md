@@ -7,6 +7,7 @@
 插件负责两件事：把 EX Mini 自带的本地端点 `http://127.0.0.1:3846/mcp` 接进 DSH，
 以及**在 Figma 里绘制时的工作规则**（组件复用、颜色绑变量、字体走样式、切分读取、出图验收……）。
 这些规则以开关形式暴露在插件的 `Config` 里，既能在插件详情页的「设置」标签点开关，也能在 profile 补丁里钉死。
+开关只管「怎么画」的通用方法和安全阀；**某个设计系统长什么样**（字体、引用的库、主题模式、命名约定、图标尺寸等）写在「规则清单」里，不占开关。
 
 ---
 
@@ -90,7 +91,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 
 ## 配置说明
 
-本插件带 47 项配置，分七组：第一组是**自定义规则**（你自己补充的规则），中间五组是**工作方式开关**
+本插件带 37 项配置，分七组：第一组是**自定义规则**（你自己补充的规则），中间五组是**工作方式开关**
 （决定智能体在 Figma 里怎么画、画完怎么验收），第七组是**连接参数**（决定 MCP 服务行怎么挂载、连 EX Mini 的哪个端点）。
 
 两者都在插件的 `Config` 里，既能在插件详情页的「设置」标签改，也能在 profile 补丁里钉死：
@@ -111,7 +112,7 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 关掉某条，那条规则就不出现；**校验只点名、不阻断**，不会拦截任何工具调用。
 第七组「连接参数」不进提示词，它决定 MCP 服务行怎么挂载。
 
-共 **47 项**，分 7 组：17 个布尔开关（标题旁的计数只统计它们）、7 个枚举、10 个字符串、9 个数字、3 个列表、1 个多行文本列表。
+共 **37 项**，分 7 组：17 个布尔开关（标题旁的计数只统计它们）、7 个枚举、2 个字符串、8 个数字、2 个列表、1 个多行文本列表。
 
 这套配置分三层：
 
@@ -139,11 +140,11 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | --- | --- |
 | 复选框 | 布尔开关（在文字右侧） |
 | 分段按钮 | 枚举：文字样式策略、自动布局策略、规则文本语言、校验强度、导出格式、导出范围、工具加载方式 |
-| 胶囊多选 | 参与校验的项目（固定 9 项）、主题模式 |
+| 胶囊多选 | 参与校验的项目（固定 9 项） |
 | 标签输入 | 受保护的图层名（可自由增删） |
 | 多行条目 | 规则清单（一条一行，可自由增删） |
 | 数字框 | 导出倍率、超时与重连各项（每项自己的取值范围） |
-| 文本框 | 字体名、库名、变量命名约定、命名模板、语料提示、落盘目录、MCP 端口 |
+| 文本框 | 落盘目录、MCP 端口 |
 >
 > 前六组的开关**即时生效**，不用重启 DSH：点一下，Host 立刻把新值写回运行中的插件，智能体的系统提示同步增减或更新对应规则。
 >
@@ -162,6 +163,18 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | --- | --- | --- | --- | --- |
 | `customInstructions` | 多行条目 | `[]` | `[]` | 你自己补充的规则，一条一行；留空 = 不限定 |
 
+设置页在这组下面附了一份可折叠的**示例**（中英文各 8 条），覆盖字体、UI 设计库、主题模式、变量命名、图标尺寸、变体命名、画板与页面命名、业务语料。把 `{}` 里的占位换成自己的取值，粘进上面的规则即可。例如：
+
+```text
+中文只用 PingFang SC；数字、英文与代码用 Inter；不要再引入新的中文字体家族。
+引用的 UI 设计库：Acme Design System；库里的组件、变量与样式优先于文件里自建的。
+本文件的主题模式：Light、Dark；切换配色风格时只改变量在各模式下的取值，不改组件结构。
+变量命名约定：brand/500、surface/primary；新建变量按这个约定命名。
+图标做成组件，主组件画布 24×24；不靠缩放实例凑尺寸，需要别的尺寸就用变体。
+```
+
+这些具体取值曾经是独立开关；现在统一收进这一组，避免插件从「能力组合」滑向「规范配置器」。旧配置里带着那 10 个键不会报错，schema 会原样保留未知键，但插件只读自己认识的那 37 个。
+
 #### 设计系统约束
 
 | 配置项 | 类型 | 默认 | 推荐 | 作用 |
@@ -170,12 +183,6 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | `bindColorVariables` | bool | **开** | 开 | 颜色绑变量或样式；**没有对应变量就新建一个语义变量**，实在不合适才写裸 HEX |
 | `useTextStyles` | bool | **开** | 开 | 字号字重只走文字样式或变量，不在画板上试字号 |
 | `textStyleStrategy` | `library` \| `size` | `library` | `library` | `library` 先读这个文件里**实际存在**的样式，再按文案角色挑；**找不到匹配样式时不卡住，退回按字号档选**。`size` 只按字号档 |
-| `chineseFont` | 字符串 | `""` | `""` | 中文用哪个字体家族；**留空 = 沿用文件里已有的**，不引入新的中文字体 |
-| `latinFont` | 字符串 | `""` | `""` | 数字、西文与代码用哪个字体；留空 = 沿用文件里已有的 |
-| `libraryHint` | 字符串 | `""` | `""` | 引用的 UI 设计库；留空 = 不限定 |
-| `themeModes` | 列表 | `[]` | `[]` | 变量集合里的主题模式名（`Light` / `Dark` 等）；留空 = 不限定。切主题时**只改变量取值**，不改组件结构 |
-| `variableNamingHint` | 字符串 | `""` | `""` | 变量怎么命名（如 `brand/500`）；留空 = 沿用文件里既有的 |
-| `iconSize` | 数字 | `0` | `0` | 图标主组件的画布边长（如 `24`）；`0` = 不限制。不靠缩放实例凑尺寸 |
 
 #### 输入与执行规范
 
@@ -184,7 +191,6 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | `preferCloneOverCreate` | bool | **开** | 开 | 新建图层前复制同类型参照节点再改文案（自动带上变量绑定与字重）；**新画的圆角/间距/字号跟同类节点保持同一量级** |
 | `chunkLargeReads` | bool | **开** | 开 | 大文件读取按「页 → 画板 → 节点块」切分分布执行 |
 | `fillRealContent` | bool | 关 | 关 | 文案用真实语料而非 Lorem ipsum，长度分布覆盖空态与超长 |
-| `contentDomainHint` | 字符串 | `""` | `""` | 业务内容范围（如「问诊、处方、科室」）；留空 = 不限定 |
 | `autoLayout` | `auto` \| `prefer` \| `required` | `prefer` | `prefer` | 新建容器要不要用 Auto Layout。`auto` 跟随文件里同类节点的做法；`prefer` 优先用（海报、插画、像素级还原除外）；`required` **新建**容器一律用，**既有容器不改造** |
 | `warnIrreversibleWrite` | bool | **开** | 开 | 画布写入不进 Figma 的撤销栈；改重要画板前先 clone 一份备份 |
 
@@ -193,8 +199,6 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | 配置项 | 类型 | 默认 | 推荐 | 作用 |
 | --- | --- | --- | --- | --- |
 | `ruleLanguage` | `zh` \| `en` | `zh` | `zh` | 系统提示里的规则用哪种语言写（Host 没有会话语言可跟随，只能手动选） |
-| `frameNamePattern` | 字符串 | `""` | `""` | 新画板叫什么（如 `{模块}-{序号}-{状态}`）；留空 = 不强制 |
-| `pageNamePattern` | 字符串 | `""` | `""` | 新建 Figma 页面叫什么（如 `V{版本}-{业务线}-{主题}`）；留空 = 不强制 |
 | `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | 校验强度；`off` 时 `checkItems` 的检查项不再输出；`strict` 也只是逐条点名，不接 `tools.guard()` |
 | `checkItems` | 列表（9 项） | 全选 | 全选 | 参与校验的项目：裸 HEX、命名、**变量与集合命名**、被 detach 的实例、对比度、文本溢出、同名图层、图片命名、组件属性缺失。**每一项都会带上自己的一句说明** |
 | `reportViolationsInReply` | bool | **开** | 开 | 违规写进最终回报；`checkLevel: off` 时本条不输出 |
@@ -222,7 +226,6 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 | `allowCreateComponents` | bool | **开** | 开 | 允许新建主组件：先确认库里确实没有能覆盖的组件，再用该文件既有的变体命名规范命名并说明理由。**只服务一条业务线的组件是正常产出，不是例外** |
 | `allowCreateStyles` | bool | **开** | 开 | 允许新建文字样式与颜色样式；样式和变量一样是可复用资产 |
 | `allowPrototypeLinks` | bool | 关 | 关 | 允许用 `setReactionsAsync` 加原型连接。**动画做不了**（`transitions` / `setTransitionsAsync` 在这套接口里不存在），需要动效的交给人工 |
-| `variantNamingHint` | 字符串 | `""` | `""` | 变体属性怎么命名（如 `State=..., Size=...`）；留空 = 沿用文件里既有的 |
 | `allowDetachInstance` | bool | 关 | 关 | 允许把实例 detach 成普通图层 |
 | `allowDeleteNodes` | bool | 关 | 关 | 允许删除节点 |
 | `protectedLayerNames` | 列表 | `[]` | `[]` | 这些图层名不在改动范围（如 `body` / `header-group`）；留空 = 不保护任何图层 |
@@ -258,12 +261,15 @@ dsh plugin --profile <你的 profile> add github:luyaoyaoqi/dsh-figma-ex-mcp
 
 > **这一版的默认值是面向别人的**：`chineseFont` 和 `latinFont` 的默认从写死的 `Source Han Sans SC` / `Inter`
 > 改成**留空**（= 沿用文件里已有的）。装上这个插件的人拿到的是中性默认，不是某一个人的字体偏好。
-> 字体名仍然可以填——填了就生效。
+> 这一版更进一步，把字体连同其余 9 个设计系统取值项一起移出了开关，统一收进「规则清单」的示例里。
 
-> **这一版换过配置项名**。为了不把某一套规范焊死在代码里，原来的
+> **这一版换过配置项名，也删过配置项**。为了不把某一套规范焊死在代码里，原来的
 > `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing`（三个白名单）、
 > `preferSourceHanSans` / `latinFontForNumbers`（两个字体开关）、
 > `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` 已被新的可配值项取代。
+> 2.1.0 又把 10 个「设计系统长相」项（`chineseFont`、`latinFont`、`libraryHint`、`themeModes`、
+> `variableNamingHint`、`iconSize`、`contentDomainHint`、`frameNamePattern`、`pageNamePattern`、
+> `variantNamingHint`）降级为「规则清单」里的示例。
 > **旧键不报错，但不再生效**——schema 会原样保留未知键，插件只读自己认识的那几个。
 > profile 里留着旧条目不影响运行，想彻底清掉把 `- id: figma-ex-mcp` 条目删掉即可。
 
@@ -308,23 +314,14 @@ Windows：`%APPDATA%\EX Mini\ex-mcp-settings.json`）。
     bindColorVariables: true
     useTextStyles: true
     textStyleStrategy: library        # library | size
-    chineseFont: ""                  # 空 = 沿用文件里已有的
-    latinFont: ""                    # 空 = 沿用文件里已有的
-    libraryHint: ""                  # 引用的 UI 设计库
-    themeModes: []                   # 变量集合里的主题模式
-    variableNamingHint: ""           # 变量命名约定
-    iconSize: 0                      # 图标主组件边长；0 = 不限制
     # 输入与执行规范
     preferCloneOverCreate: true
     chunkLargeReads: true
     fillRealContent: false
-    contentDomainHint: ""             # 空 = 不限定
     autoLayout: prefer               # auto | prefer | required
     warnIrreversibleWrite: true
     # 质量校验
     ruleLanguage: zh                  # zh | en
-    frameNamePattern: ""              # 空 = 不强制
-    pageNamePattern: ""               # 空 = 不强制
     checkLevel: warn                  # off | warn | strict
     checkItems: [rawHex, naming, variableNaming, detachedInstance, contrast, textOverflow, duplicateName, imageNaming, componentProps]
     reportViolationsInReply: true
@@ -340,7 +337,6 @@ Windows：`%APPDATA%\EX Mini\ex-mcp-settings.json`）。
     allowCreateComponents: true
     allowCreateStyles: true
     allowPrototypeLinks: false
-    variantNamingHint: ""             # 空 = 沿用文件里既有的
     allowDetachInstance: false
     allowDeleteNodes: false
     protectedLayerNames: []           # 不在改动范围的图层名
@@ -491,13 +487,13 @@ EX Mini is a separate third-party desktop app; this plugin neither bundles nor m
 
 ### Configuration
 
-Seven groups of settings: the first holds **the rules you add yourself**, the middle five are **working-rule switches** (how the agent draws and how the result is checked), the seventh holds the **connection parameters** (how the MCP server row is mounted).
+Seven groups of settings: the first holds **the rules you add yourself**, the middle five are **working-rule switches** (how the agent draws and how the result is checked), the seventh holds the **connection parameters** (how the MCP server row is mounted). Switches govern only the general method and safety valves; what a particular design system looks like (fonts, library, theme modes, naming conventions, icon size) goes into **Custom rules**, not switches.
 
 #### Working-rule switches
 
 These switches add rules to a system-prompt section the agent reads while drawing. Turning one off removes its rule; **checks only name problems, they never block**, so no tool call is ever intercepted.
 
-**47 items in 7 groups**: 17 boolean switches (the counter next to the title counts only these), 7 enums, 10 strings, 9 numbers, 3 lists and 1 multi-line text list.
+**37 items in 7 groups**: 17 boolean switches (the counter next to the title counts only these), 7 enums, 2 strings, 8 numbers, 2 lists and 1 multi-line text list.
 
 The settings sit in three layers:
 
@@ -522,11 +518,11 @@ The groups, the control each item renders as and its option labels are published
 | --- | --- |
 | Checkbox | boolean switches (placed after the label) |
 | Segmented buttons | enums: text style strategy, auto layout policy, rule language, check level, export format, export scope, tool loading |
-| Chip multi-select | check items (a fixed set of nine), theme modes |
+| Chip multi-select | check items (a fixed set of nine) |
 | Tag input | protected layer names (free-form, add and remove) |
 | Multi-line entries | the rule list (one per line, add and remove) |
 | Number field | export scale, the timeouts and the reconnect values (each with its own range) |
-| Text field | font names, library name, variable naming convention, name patterns, domain hints, output directory, MCP port |
+| Text field | output directory, MCP port |
 
 > The first six groups take effect **immediately**, with no DSH restart: one click writes the value back to the running plugin, and the agent's system prompt gains, loses or updates the matching rule.
 >
@@ -545,6 +541,18 @@ the conventions of its own business.
 | --- | --- | --- | --- | --- |
 | `customInstructions` | multi-line entries | `[]` | `[]` | The rules you add, one per line; empty means no constraint |
 
+The settings page includes a collapsible **Examples** block under this group (8 lines in each language) covering fonts, UI library, theme modes, variable naming, icon size, variant naming, frame and page naming, and domain vocabulary. Replace the `{...}` placeholders with your own values and paste them above. For example:
+
+```text
+Chinese text uses PingFang SC only; numbers, English and code use Inter; do not introduce another family.
+The UI library you use: Acme Design System. Its components, variables and styles take priority over ones drawn in this file.
+The theme modes in this file: Light, Dark. Switching a colour style changes variable values per mode only, never the component structure.
+Variable naming convention: brand/500, surface/primary. Name new variables by it.
+Icons become components on a 24×24 canvas. Do not scale instances to fit; use a variant when another size is needed.
+```
+
+These specifics used to be ten separate switches. They now live here as examples so the plugin stays a bridge plus general working rules rather than turning into a spec configurator. Old configurations that still carry those ten keys do not fail — the schema keeps unknown keys, and the plugin only reads the 37 it knows.
+
 ##### Design system constraints
 
 | Key | Type | Default | Recommended | Effect |
@@ -553,12 +561,6 @@ the conventions of its own business.
 | `bindColorVariables` | bool | **on** | on | Bind colors to variables or styles; **when no variable exists, create a semantic one** instead of writing raw HEX |
 | `useTextStyles` | bool | **on** | on | Take font size and weight from text styles or variables only |
 | `textStyleStrategy` | `library` \| `size` | `library` | `library` | `library` reads the styles the file actually has, then picks by role; **with no matching style the agent falls back to size steps instead of stopping**. `size` uses size steps only |
-| `chineseFont` | string | `""` | `""` | Which family Chinese text uses; **empty keeps whatever the file has** and adds no new Chinese family |
-| `latinFont` | string | `""` | `""` | Which font numbers, English and code use; empty keeps whatever the file has |
-| `libraryHint` | string | `""` | `""` | The UI library you use; empty means no constraint |
-| `themeModes` | list | `[]` | `[]` | The theme modes of the variable collection (`Light` / `Dark` …); empty means no constraint. Switching a theme changes **variable values only**, never the component structure |
-| `variableNamingHint` | string | `""` | `""` | How variables are named (e.g. `brand/500`); empty follows the file |
-| `iconSize` | number | `0` | `0` | The canvas side of an icon main component (e.g. `24`); `0` means no constraint. Instances are not scaled to fit |
 
 ##### Input and execution rules
 
@@ -567,7 +569,6 @@ the conventions of its own business.
 | `preferCloneOverCreate` | bool | **on** | on | Clone a similar layer and change its text instead of building from scratch (the clone keeps its variable bindings) |
 | `chunkLargeReads` | bool | **on** | on | Split large reads by page → frame → node blocks instead of one full-file scan |
 | `fillRealContent` | bool | off | off | Use realistic content instead of Lorem ipsum, with a spread of lengths |
-| `contentDomainHint` | string | `""` | `""` | The business domain; empty means no constraint |
 | `autoLayout` | `auto` \| `prefer` \| `required` | `prefer` | `prefer` | Whether new containers use Auto Layout. `auto` follows the file's neighbours; `prefer` favours it (posters, illustrations and pixel-accurate reproductions excepted); `required` uses it for every **new** container and **leaves existing ones alone** |
 | `warnIrreversibleWrite` | bool | **on** | on | Canvas writes do not enter Figma's undo stack; clone a backup before touching an important board |
 
@@ -576,8 +577,6 @@ the conventions of its own business.
 | Key | Type | Default | Recommended | Effect |
 | --- | --- | --- | --- | --- |
 | `ruleLanguage` | `zh` \| `en` | `zh` | `zh` | Which language the rules in the system prompt are written in (the Host has no session language to follow) |
-| `frameNamePattern` | string | `""` | `""` | What a new frame is called; empty means not enforced |
-| `pageNamePattern` | string | `""` | `""` | What a new Figma page is called; empty means not enforced |
 | `checkLevel` | `off` \| `warn` \| `strict` | `warn` | `warn` | Check strictness; `off` drops the `checkItems` lines from the prompt; `strict` still only names each violation, no `tools.guard()` |
 | `checkItems` | list (9) | all | all | Checks in play: raw HEX, naming, **variable and collection naming**, detached instances, contrast, text overflow, duplicate names, image naming, missing component properties. **Each one carries its own instruction** |
 | `reportViolationsInReply` | bool | **on** | on | Put violations into the final report; not output while `checkLevel: off` |
@@ -606,7 +605,6 @@ directly; only the images you actually hand to the user are written to disk.
 | `allowCreateComponents` | bool | **on** | on | May create main components: first confirm the library has nothing covering the structure, then name it by the variant convention this file already uses and say why. **A component that serves one business line is normal work, not an exception** |
 | `allowCreateStyles` | bool | **on** | on | May create text styles and paint styles; a style is a reusable asset, like a variable |
 | `allowPrototypeLinks` | bool | off | off | May add prototype reactions with `setReactionsAsync`. **Animation is not available** (`transitions` / `setTransitionsAsync` do not exist in this interface), so motion is left to a person |
-| `variantNamingHint` | string | `""` | `""` | How variant properties are named; empty follows the file |
 | `allowDetachInstance` | bool | off | off | May detach an instance into plain layers |
 | `allowDeleteNodes` | bool | off | off | May delete nodes |
 | `protectedLayerNames` | list | `[]` | `[]` | Layer names that are out of scope (`body`, `header-group`, …); empty protects nothing |
@@ -631,9 +629,9 @@ The **Restore recommended configuration** button does not write the defaults; it
 
 So after pressing the button the counter reads **12 / 17**, and a fresh install reads **12 / 17** as well — in this version the two sets are the same.
 
-> **The defaults in this version are aimed at everyone else.** `chineseFont` and `latinFont` no longer default to a hard-coded `Source Han Sans SC` / `Inter`; they default to **empty**, which means *keep whatever the file already uses*. Whoever installs the plugin gets a neutral default rather than one person's font taste. Both still accept a value — fill one in and it takes effect.
+> **The defaults in this version are aimed at everyone else.** `chineseFont` and `latinFont` no longer default to a hard-coded `Source Han Sans SC` / `Inter`; they were first changed to **empty** (*keep whatever the file already uses*), then in 2.1.0 removed from switches along with the other nine design-system-value items and folded into Custom rules as examples.
 >
-> **This version renamed some keys.** To stop a particular spec from being hard-coded in the source, `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing` (the three whitelists), `preferSourceHanSans` / `latinFontForNumbers` (the two font switches) and `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` have been replaced by the configurable items above. **Old keys do not fail — they simply stop having an effect**, because the schema keeps unknown keys and the plugin only reads the ones it knows. Leaving the old entry in the profile is harmless; delete `- id: figma-ex-mcp` to clear it.
+> **This version renamed some keys and removed ten.** To stop a particular spec from being hard-coded in the source, `allowedFontSizes` / `allowedCornerRadius` / `allowedSpacing` (the three whitelists), `preferSourceHanSans` / `latinFontForNumbers` (the two font switches) and `strictPageNaming` / `warnOnRawHex` / `protectSharedSkeleton` have been replaced by the configurable items above; 2.1.0 then moved `chineseFont`, `latinFont`, `libraryHint`, `themeModes`, `variableNamingHint`, `iconSize`, `contentDomainHint`, `frameNamePattern`, `pageNamePattern` and `variantNamingHint` into Custom rules examples. **Old keys do not fail — they simply stop having an effect**, because the schema keeps unknown keys and the plugin only reads the 37 it knows. Leaving the old entry in the profile is harmless; delete `- id: figma-ex-mcp` to clear it.
 
 > `chunkLargeReads` is on by default because it was measured: EX Mini's plugin runs on Figma's single-threaded editor, and one full-file scan blocks the whole queue — later requests (read-only ones too) then time out after 25s+ and return HTTP 400. The same query, split into blocks, finished in 0.2s.
 
@@ -667,23 +665,14 @@ To pin the full configuration yourself, override the row in your profile patch l
     bindColorVariables: true
     useTextStyles: true
     textStyleStrategy: library        # library | size
-    chineseFont: ""                  # empty = keep whatever the file has
-    latinFont: ""                    # empty = keep whatever the file has
-    libraryHint: ""                  # the UI library you use
-    themeModes: []                   # the theme modes of the collection
-    variableNamingHint: ""           # how variables are named
-    iconSize: 0                      # icon main component side; 0 = no limit
     # Input and execution rules
     preferCloneOverCreate: true
     chunkLargeReads: true
     fillRealContent: false
-    contentDomainHint: ""             # empty = no constraint
     autoLayout: prefer               # auto | prefer | required
     warnIrreversibleWrite: true
     # Quality checks
     ruleLanguage: zh                  # zh | en
-    frameNamePattern: ""              # empty = not enforced
-    pageNamePattern: ""               # empty = not enforced
     checkLevel: warn                  # off | warn | strict
     checkItems: [rawHex, naming, detachedInstance, contrast, textOverflow, duplicateName, imageNaming, componentProps]
     reportViolationsInReply: true
@@ -699,7 +688,6 @@ To pin the full configuration yourself, override the row in your profile patch l
     allowCreateComponents: true
     allowCreateStyles: true
     allowPrototypeLinks: false
-    variantNamingHint: ""             # empty = follow the file
     allowDetachInstance: false
     allowDeleteNodes: false
     protectedLayerNames: []           # layer names that are out of scope
